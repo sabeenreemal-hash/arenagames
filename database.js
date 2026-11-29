@@ -725,6 +725,7 @@ db.serialize(() => {
   // ==========================================
   // 13. QUIZ & EARN SYSTEM TABLES & SCHEMAS
   // ==========================================
+  // Pool of Questions 1–25
   db.run(`
     CREATE TABLE IF NOT EXISTS quiz_questions (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -741,19 +742,24 @@ db.serialize(() => {
     )
   `, () => {});
 
+  // Admin-Uploaded 26th Quiz Questions Pool
   db.run(`
-    CREATE TABLE IF NOT EXISTS quiz_tasks (
+    CREATE TABLE IF NOT EXISTS quiz_26_questions (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      title TEXT NOT NULL,
-      description TEXT NOT NULL,
-      instructions TEXT NOT NULL,
-      quiz_type TEXT NOT NULL CHECK(quiz_type IN ('TYPE_A', 'TYPE_B')),
-      reward_coins INTEGER NOT NULL,
+      quiz_type TEXT NOT NULL CHECK(quiz_type IN ('ALL', 'TYPE_A', 'TYPE_B')),
+      question_text TEXT NOT NULL,
+      option_a TEXT NOT NULL,
+      option_b TEXT NOT NULL,
+      option_c TEXT NOT NULL,
+      option_d TEXT NOT NULL,
+      correct_option TEXT NOT NULL CHECK(correct_option IN ('A', 'B', 'C', 'D')),
+      reward_coins INTEGER NOT NULL DEFAULT 100,
       is_active INTEGER DEFAULT 1,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )
   `, () => {});
 
+  // Active & Completed Quiz Sessions
   db.run(`
     CREATE TABLE IF NOT EXISTS quiz_sessions (
       id TEXT PRIMARY KEY,
@@ -773,6 +779,7 @@ db.serialize(() => {
   db.run(`CREATE INDEX IF NOT EXISTS idx_quiz_sessions_user_type ON quiz_sessions(user_id, quiz_type, status);`, () => {});
   db.run(`CREATE INDEX IF NOT EXISTS idx_quiz_sessions_daily ON quiz_sessions(user_id, quiz_type, session_date);`, () => {});
 
+  // Questions 1–25 Answers Log
   db.run(`
     CREATE TABLE IF NOT EXISTS quiz_answers (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -791,20 +798,22 @@ db.serialize(() => {
   `, () => {});
   db.run(`CREATE UNIQUE INDEX IF NOT EXISTS idx_quiz_ans_session_q ON quiz_answers(session_id, question_index);`, () => {});
 
+  // Question 26 Submissions (No screenshot, purely answer review & re-apply)
   db.run(`
     CREATE TABLE IF NOT EXISTS quiz_task_submissions (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       session_id TEXT NOT NULL UNIQUE,
       user_id INTEGER NOT NULL,
       quiz_type TEXT NOT NULL CHECK(quiz_type IN ('TYPE_A', 'TYPE_B')),
-      task_id INTEGER NOT NULL,
-      screenshot_url TEXT NOT NULL,
+      question_id INTEGER DEFAULT 0,
+      question_text TEXT DEFAULT '',
+      selected_option TEXT DEFAULT '',
       assigned_admin TEXT NOT NULL CHECK(assigned_admin IN ('Ruby', 'Subash', 'Sabeen')),
-      status TEXT CHECK(status IN ('WAITING', 'CREDITED', 'APPROVED', 'REJECTED')) DEFAULT 'WAITING',
-      reward_coins INTEGER NOT NULL,
+      status TEXT CHECK(status IN ('PENDING', 'WAITING', 'CREDITED', 'APPROVED', 'REJECTED')) DEFAULT 'PENDING',
+      reward_coins INTEGER NOT NULL DEFAULT 100,
       is_reward_credited INTEGER DEFAULT 0,
       credited_at DATETIME DEFAULT NULL,
-      timer_expires_at DATETIME NOT NULL,
+      timer_expires_at DATETIME DEFAULT NULL,
       reviewed_by TEXT DEFAULT NULL,
       reviewed_at DATETIME DEFAULT NULL,
       rejection_reason TEXT DEFAULT NULL,
@@ -812,10 +821,16 @@ db.serialize(() => {
       FOREIGN KEY(session_id) REFERENCES quiz_sessions(id) ON DELETE CASCADE,
       FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
     )
-  `, () => {});
-  db.run(`CREATE INDEX IF NOT EXISTS idx_quiz_sub_status ON quiz_task_submissions(status, timer_expires_at);`, () => {});
+  `, () => {
+    // Safety migrations in case the table already existed with earlier columns
+    addColumnIfNotExists('quiz_task_submissions', 'question_id', 'INTEGER', 0);
+    addColumnIfNotExists('quiz_task_submissions', 'question_text', 'TEXT', "''");
+    addColumnIfNotExists('quiz_task_submissions', 'selected_option', 'TEXT', "''");
+  });
+  db.run(`CREATE INDEX IF NOT EXISTS idx_quiz_sub_status ON quiz_task_submissions(status);`, () => {});
   db.run(`CREATE INDEX IF NOT EXISTS idx_quiz_sub_admin ON quiz_task_submissions(assigned_admin, status);`, () => {});
 
+  // 3-Admin Atomic Rotation Tracker
   db.run(`
     CREATE TABLE IF NOT EXISTS quiz_admin_rotation (
       id INTEGER PRIMARY KEY,
@@ -825,19 +840,21 @@ db.serialize(() => {
     db.run(`INSERT OR IGNORE INTO quiz_admin_rotation (id, last_index) VALUES (1, 0)`);
   });
 
-  // Seed default Quiz Tasks (Type A: 100 Coins, Type B: 50 Coins)
-  db.get('SELECT COUNT(*) as count FROM quiz_tasks', (err, row) => {
+  // Seed default 26th Quiz Questions
+  db.get('SELECT COUNT(*) as count FROM quiz_26_questions', (err, row) => {
     if (row && row.count === 0) {
       db.run(`
-        INSERT INTO quiz_tasks (title, description, instructions, quiz_type, reward_coins, is_active)
+        INSERT INTO quiz_26_questions (quiz_type, question_text, option_a, option_b, option_c, option_d, correct_option, reward_coins, is_active)
         VALUES 
-        ('Subscribe & Like Arena Games Channel', 'Complete Type A Quiz 26 final proof.', 'Subscribe to our official YouTube channel, like the latest video, take a screenshot showing subscribed button, and upload here.', 'TYPE_A', 100, 1),
-        ('Join Official Arena Telegram Community', 'Complete Type B Quiz 26 final proof.', 'Join our official Telegram community, take a screenshot inside the channel, and upload your proof here.', 'TYPE_B', 50, 1)
+        ('TYPE_A', 'What is the national flower of Nepal?', 'Lotus', 'Rhododendron (Lali Gurans)', 'Rose', 'Sunflower', 'B', 100, 1),
+        ('TYPE_A', 'What is the highest mountain peak in the world?', 'K2', 'Mount Everest (Sagarmatha)', 'Kangchenjunga', 'Makalu', 'B', 100, 1),
+        ('TYPE_B', 'Which currency is used in Nepal?', 'Rupee (NPR)', 'Dollar (USD)', 'Yen (JPY)', 'Euro (EUR)', 'A', 50, 1),
+        ('TYPE_B', 'How many minutes are in 1 hour?', '50', '60', '70', '100', 'B', 50, 1)
       `);
     }
   });
 
-  // Seed initial beginner questions (Math, Matching, General Knowledge)
+  // Seed initial beginner questions 1–25 (Math, Matching, General Knowledge)
   db.get('SELECT COUNT(*) as count FROM quiz_questions', (err, row) => {
     if (row && row.count === 0) {
       const defaultQuestions = [
