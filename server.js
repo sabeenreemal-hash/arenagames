@@ -25,7 +25,7 @@ app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-// Serve static assets from public/ (e.g. admin.html, arena.html, spin-wheel, high-low, multiplayer, quiz-admin)
+// Serve static assets from public/ (e.g. admin.html, arena.html, spin-wheel, high-low, multiplayer, quiz-admin, new-wallet-admin)
 app.use(express.static(path.join(__dirname, 'public')));
 
 // Serve uploaded screenshots publicly for verification
@@ -49,7 +49,8 @@ app.use((req, res, next) => {
 // ==========================================
 const authRoutes = require('./routes/auth');
 const adminRoutes = require('./routes/admin');
-const walletRoutes = require('./routes/wallet');
+const walletRoutes = require('./routes/wallet'); // Existing Wallet System (Untouched)
+const newWalletRoutes = require('./routes/newwallet'); // NEW Monthly Wallet Engine
 const gamesRoutes = require('./routes/games');
 const referralRoutes = require('./routes/referral');
 const rewardsRoutes = require('./routes/rewards');
@@ -76,7 +77,8 @@ const { startQuizAutoCreditor } = require('./services/quizAutoCreditor');
 // ==========================================
 app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
-app.use('/api/wallet', walletRoutes);
+app.use('/api/wallet', walletRoutes); // Existing live wallet route
+app.use('/api/newwallet', newWalletRoutes); // NEW 30-Day Monthly Wallet Endpoints
 app.use('/api/games', gamesRoutes);
 app.use('/api/referral', referralRoutes);
 app.use('/api/rewards', rewardsRoutes);
@@ -102,6 +104,11 @@ app.use('/api/admin/quiz', quizAdminRoutes);
 // ==========================================
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'admin.html'));
+});
+
+// Direct entry point for the NEW Monthly Wallet Admin Center
+app.get('/new-wallet-admin', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'new-wallet-admin.html'));
 });
 
 // Direct entry point for Arena Pot Admin Panel
@@ -160,6 +167,8 @@ app.listen(PORT, () => {
 
   console.log(`=========================================`);
   console.log(`🚀 Arena Games Server running on port ${PORT}`);
+  console.log(`💳 Monthly Wallet System Active at /api/newwallet`);
+  console.log(`🏦 Monthly Wallet Admin Center available at /new-wallet-admin`);
   console.log(`🏆 Weekly Leaderboard Scheduler Active`);
   console.log(`🎰 Arena Pot System Active at /api/arena-pot`);
   console.log(`🎡 Spin & Win System Active at /api/spin`);
