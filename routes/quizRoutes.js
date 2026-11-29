@@ -2,39 +2,11 @@
 
 const express = require('express');
 const router = express.Router();
-const path = require('path');
-const fs = require('fs');
 const crypto = require('crypto');
-const multer = require('multer');
 const db = require('../database');
 const authenticateToken = require('../middleware/auth');
 
-// Configure Multer storage for Task Proof screenshots
-const uploadDir = path.join(__dirname, '..', 'uploads', 'quiz');
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-}
-
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, uploadDir),
-  filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase() || '.jpg';
-    cb(null, `quiz_proof_${Date.now()}_${crypto.randomBytes(4).toString('hex')}${ext}`);
-  },
-});
-
-const upload = multer({
-  storage,
-  limits: { fileSize: 8 * 1024 * 1024 }, // 8 MB limit
-  fileFilter: (req, file, cb) => {
-    const allowed = /jpeg|jpg|png|webp/;
-    const ext = path.extname(file.originalname).toLowerCase().replace('.', '');
-    if (allowed.test(ext)) cb(null, true);
-    else cb(new Error('Only JPG, PNG, and WebP screenshots are allowed'));
-  },
-});
-
-// Nepal Standard Time (UTC+5:45) Date String Helper
+// Nepal Standard Time (UTC+5:45) Helper
 function getNepalDateStr() {
   const d = new Date();
   const utc = d.getTime() + d.getTimezoneOffset() * 60000;
@@ -71,7 +43,6 @@ function getNextAssignedAdmin(callback) {
 
 // ---------------------------------------------------------------------------
 // 1. GET /api/quiz/home-status
-// Returns independent status for Type A and Type B
 // ---------------------------------------------------------------------------
 router.get('/home-status', authenticateToken, (req, res) => {
   const userId = req.user.id;
@@ -85,7 +56,6 @@ router.get('/home-status', authenticateToken, (req, res) => {
   db.all(querySessions, [userId], (err, activeSessions) => {
     if (err) return res.status(500).json({ error: 'Database check failed' });
 
-    // Daily count per type
     const countSql = `
       SELECT quiz_type, COUNT(*) as count 
       FROM quiz_sessions 
@@ -104,12 +74,10 @@ router.get('/home-status', authenticateToken, (req, res) => {
       const activeSessionA = (activeSessions || []).find((s) => s.quiz_type === 'TYPE_A') || null;
       const activeSessionB = (activeSessions || []).find((s) => s.quiz_type === 'TYPE_B') || null;
 
-      // Check task submission timers for both
       const subSql = `
-        SELECT s.*, datetime('now') as server_now 
-        FROM quiz_task_submissions s 
-        WHERE s.user_id = ? AND s.status IN ('WAITING', 'CREDITED')
-        ORDER BY s.id DESC
+        SELECT * FROM quiz_task_submissions 
+        WHERE user_id = ? AND status IN ('PENDING', 'APPROVED', 'REJECTED')
+        ORDER BY id DESC
       `;
 
       db.all(subSql, [userId], (sErr, submissions) => {
@@ -117,19 +85,6 @@ router.get('/home-status', authenticateToken, (req, res) => {
         const subB = (submissions || []).find((s) => s.quiz_type === 'TYPE_B') || null;
 
         const formatState = (type, activeSession, sub, usedCount) => {
-          let waitingTimer = null;
-          if (sub && sub.status === 'WAITING') {
-            const expTime = new Date(sub.timer_expires_at).getTime();
-            const nowTime = new Date().getTime();
-            const remainingSec = Math.max(0, Math.floor((expTime - nowTime) / 1000));
-            waitingTimer = {
-              submissionId: sub.id,
-              remainingSeconds: remainingSec,
-              expiresAt: sub.timer_expires_at,
-              isExpired: remainingSec === 0,
-            };
-          }
-
           return {
             quizType: type,
             dailyLimit: 20,
@@ -143,7 +98,7 @@ router.get('/home-status', authenticateToken, (req, res) => {
                   status: activeSession.status,
                 }
               : null,
-            waitingTimer,
+            submissionStatus: sub ? sub.status : null,
           };
         };
 
@@ -170,7 +125,6 @@ router.post('/start-session', authenticateToken, (req, res) => {
 
   const todayNepal = getNepalDateStr();
 
-  // 1. Check daily limit
   const limitSql = `
     SELECT COUNT(*) as count 
     FROM quiz_sessions 
@@ -185,7 +139,6 @@ router.post('/start-session', authenticateToken, (req, res) => {
       });
     }
 
-    // 2. Check if an active session already exists for THIS quiz type
     db.get(
       `SELECT * FROM quiz_sessions WHERE user_id = ? AND quiz_type = ? AND status IN ('IN_PROGRESS', 'QUESTIONS_COMPLETED')`,
       [userId, quizType],
@@ -200,7 +153,6 @@ router.post('/start-session', authenticateToken, (req, res) => {
           });
         }
 
-        // 3. Pick 25 random questions
         db.all(
           `SELECT id FROM quiz_questions WHERE is_active = 1 AND (quiz_type = 'ALL' OR quiz_type = ?) ORDER BY RANDOM() LIMIT 25`,
           [quizType],
@@ -253,7 +205,7 @@ router.get('/session/:sessionId/question', authenticateToken, (req, res) => {
     }
 
     const questionIds = JSON.parse(session.questions_list || '[]');
-    const qIndex = session.current_question_index; // 1-based (1 to 25)
+    const qIndex = session.current_question_index;
 
     if (qIndex > 25) {
       return res.json({ completedAllQuestions: true, status: 'QUESTIONS_COMPLETED' });
@@ -264,9 +216,7 @@ router.get('/session/:sessionId/question', authenticateToken, (req, res) => {
     db.get('SELECT * FROM quiz_questions WHERE id = ?', [currentQuestionId], (qErr, q) => {
       if (qErr || !q) return res.status(404).json({ error: 'Question data missing' });
 
-      // Coin reward is equal to question index (1 to 25 coins)
       const coinReward = qIndex;
-      // Even questions in Type A require a rewarded ad
       const requiresRewardedAd = session.quiz_type === 'TYPE_A' && qIndex % 2 === 0;
 
       res.json({
@@ -291,7 +241,6 @@ router.get('/session/:sessionId/question', authenticateToken, (req, res) => {
 
 // ---------------------------------------------------------------------------
 // 4. POST /api/quiz/session/:sessionId/answer
-// Validates answer, enforces ads, credits question coins, advances index
 // ---------------------------------------------------------------------------
 router.post('/session/:sessionId/answer', authenticateToken, (req, res) => {
   const userId = req.user.id;
@@ -322,11 +271,9 @@ router.post('/session/:sessionId/answer', authenticateToken, (req, res) => {
           success: false,
           isCorrect: false,
           message: 'Incorrect answer! Please try again.',
-          correctOption: null, // Don't give away answer freely
         });
       }
 
-      // Ad enforcement for Type A even questions
       const requiresRewardedAd = session.quiz_type === 'TYPE_A' && qIndex % 2 === 0;
       if (requiresRewardedAd && !adWatched) {
         return res.status(403).json({
@@ -340,7 +287,6 @@ router.post('/session/:sessionId/answer', authenticateToken, (req, res) => {
       db.serialize(() => {
         db.run('BEGIN TRANSACTION');
 
-        // 1. Credit wallet
         db.run(
           `UPDATE users 
            SET balance = balance + ?, 
@@ -349,21 +295,18 @@ router.post('/session/:sessionId/answer', authenticateToken, (req, res) => {
           [coinsAwarded, coinsAwarded, userId]
         );
 
-        // 2. Insert transaction
         db.run(
           `INSERT INTO transactions (user_id, type, amount, reference_id) 
            VALUES (?, 'QUIZ_QUESTION_REWARD', ?, ?)`,
           [userId, coinsAwarded, refId]
         );
 
-        // 3. Record answer log
         db.run(
           `INSERT INTO quiz_answers (session_id, user_id, question_index, question_id, selected_option, is_correct, coins_awarded, ad_watched) 
            VALUES (?, ?, ?, ?, ?, 1, ?, ?)`,
           [sessionId, userId, qIndex, currentQId, selectedOption, coinsAwarded, adWatched ? 1 : 0]
         );
 
-        // 4. Increment index or mark QUESTIONS_COMPLETED
         const nextIndex = qIndex + 1;
         const newStatus = nextIndex > 25 ? 'QUESTIONS_COMPLETED' : 'IN_PROGRESS';
 
@@ -394,7 +337,7 @@ router.post('/session/:sessionId/answer', authenticateToken, (req, res) => {
 
 // ---------------------------------------------------------------------------
 // 5. GET /api/quiz/session/:sessionId/task
-// Fetches the Quiz 26 Task details
+// Randomly selects an active Question 26 from the admin pool
 // ---------------------------------------------------------------------------
 router.get('/session/:sessionId/task', authenticateToken, (req, res) => {
   const userId = req.user.id;
@@ -403,117 +346,134 @@ router.get('/session/:sessionId/task', authenticateToken, (req, res) => {
   db.get('SELECT * FROM quiz_sessions WHERE id = ? AND user_id = ?', [sessionId, userId], (err, session) => {
     if (err || !session) return res.status(404).json({ error: 'Session not found' });
 
-    if (session.status !== 'QUESTIONS_COMPLETED' && session.status !== 'TASK_SUBMITTED') {
-      return res.status(400).json({ error: 'Must complete all 25 questions first.' });
-    }
-
-    db.get(
-      'SELECT * FROM quiz_tasks WHERE quiz_type = ? AND is_active = 1 ORDER BY id DESC LIMIT 1',
-      [session.quiz_type],
-      (tErr, task) => {
-        if (tErr || !task) {
-          return res.status(404).json({ error: 'No active task found for this quiz type' });
-        }
-
-        res.json({
+    // Check if user already submitted Question 26
+    db.get('SELECT * FROM quiz_task_submissions WHERE session_id = ?', [sessionId], (sErr, sub) => {
+      if (sub) {
+        return res.json({
           sessionId,
           quizType: session.quiz_type,
-          task: {
-            id: task.id,
-            title: task.title,
-            description: task.description,
-            instructions: task.instructions,
-            rewardCoins: task.reward_coins,
+          hasSubmitted: true,
+          submission: {
+            id: sub.id,
+            questionText: sub.question_text,
+            selectedOption: sub.selected_option,
+            status: sub.status,
+            assignedAdmin: sub.assigned_admin,
+            rewardCoins: sub.reward_coins,
+            rejectionReason: sub.rejection_reason,
           },
         });
       }
-    );
+
+      // Randomly pick ONE Question 26 from the admin-configured pool
+      db.get(
+        `SELECT * FROM quiz_26_questions 
+         WHERE is_active = 1 AND (quiz_type = 'ALL' OR quiz_type = ?) 
+         ORDER BY RANDOM() LIMIT 1`,
+        [session.quiz_type],
+        (qErr, q26) => {
+          if (qErr || !q26) {
+            return res.status(404).json({ error: 'No active 26th quiz question found in admin pool.' });
+          }
+
+          res.json({
+            sessionId,
+            quizType: session.quiz_type,
+            hasSubmitted: false,
+            task: {
+              id: q26.id,
+              questionText: q26.question_text,
+              options: {
+                A: q26.option_a,
+                B: q26.option_b,
+                C: q26.option_c,
+                D: q26.option_d,
+              },
+              rewardCoins: session.quiz_type === 'TYPE_A' ? 100 : 50,
+            },
+          });
+        }
+      );
+    });
   });
 });
 
 // ---------------------------------------------------------------------------
 // 6. POST /api/quiz/session/:sessionId/submit-task
-// Uploads screenshot proof, assigns reviewer in round-robin, starts 5-min timer
+// Submits Question 26 answer (no screenshot). Supports re-applying if rejected!
 // ---------------------------------------------------------------------------
-router.post('/session/:sessionId/submit-task', authenticateToken, upload.single('screenshot'), (req, res) => {
+router.post('/session/:sessionId/submit-task', authenticateToken, (req, res) => {
   const userId = req.user.id;
   const { sessionId } = req.params;
+  const { questionId, selectedOption } = req.body;
 
-  if (!req.file) {
-    return res.status(400).json({ error: 'Screenshot proof image is required.' });
+  if (!questionId || !['A', 'B', 'C', 'D'].includes(selectedOption)) {
+    return res.status(400).json({ error: 'Please choose an option (A, B, C, or D).' });
   }
 
   db.get('SELECT * FROM quiz_sessions WHERE id = ? AND user_id = ?', [sessionId, userId], (err, session) => {
     if (err || !session) return res.status(404).json({ error: 'Session not found' });
 
-    if (session.status !== 'QUESTIONS_COMPLETED') {
-      return res.status(400).json({ error: 'Session is not in QUESTIONS_COMPLETED status.' });
-    }
+    db.get('SELECT * FROM quiz_26_questions WHERE id = ?', [questionId], (qErr, q26) => {
+      if (qErr || !q26) return res.status(404).json({ error: 'Question 26 data not found' });
 
-    db.get(
-      'SELECT * FROM quiz_tasks WHERE quiz_type = ? AND is_active = 1 ORDER BY id DESC LIMIT 1',
-      [session.quiz_type],
-      (tErr, task) => {
-        if (tErr || !task) return res.status(404).json({ error: 'Active task not found' });
+      getNextAssignedAdmin((assignedAdmin) => {
+        const reward = session.quiz_type === 'TYPE_A' ? 100 : 50;
 
-        getNextAssignedAdmin((assignedAdmin) => {
-          const screenshotUrl = `/uploads/quiz/${req.file.filename}`;
-          // 5 minutes from now in ISO string
-          const timerExpiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
+        db.get('SELECT id, status FROM quiz_task_submissions WHERE session_id = ?', [sessionId], (subErr, existing) => {
+          if (existing) {
+            if (existing.status === 'APPROVED') {
+              return res.status(400).json({ error: 'This task is already approved!' });
+            }
 
-          db.serialize(() => {
-            db.run('BEGIN TRANSACTION');
-
+            // Re-apply update
             db.run(
-              `INSERT INTO quiz_task_submissions 
-               (session_id, user_id, quiz_type, task_id, screenshot_url, assigned_admin, status, reward_coins, timer_expires_at) 
-               VALUES (?, ?, ?, ?, ?, ?, 'WAITING', ?, ?)`,
-              [sessionId, userId, session.quiz_type, task.id, screenshotUrl, assignedAdmin, task.reward_coins, timerExpiresAt],
-              function (subErr) {
-                if (subErr) {
-                  db.run('ROLLBACK');
-                  return res.status(500).json({ error: 'Failed to record task submission' });
-                }
-
-                const submissionId = this.lastID;
-
-                db.run(
-                  `UPDATE quiz_sessions 
-                   SET status = 'TASK_SUBMITTED', task_submission_id = ?, updated_at = CURRENT_TIMESTAMP 
-                   WHERE id = ?`,
-                  [submissionId, sessionId]
-                );
-
-                db.run('COMMIT', (commitErr) => {
-                  if (commitErr) return res.status(500).json({ error: 'Transaction commit failed' });
-
-                  console.log(
-                    `📸 [QUIZ SUBMISSION] User ${userId} submitted Task 26 for ${session.quiz_type}. Assigned to: ${assignedAdmin}. 5-Min Timer ends at ${timerExpiresAt}`
-                  );
-
-                  res.json({
-                    success: true,
-                    submissionId,
-                    quizType: session.quiz_type,
-                    assignedAdmin,
-                    timerExpiresAt,
-                    waitingSeconds: 300,
-                    rewardCoins: task.reward_coins,
-                    message: 'Task submitted successfully! Reward will auto-credit in 5 minutes.',
-                  });
+              `UPDATE quiz_task_submissions 
+               SET selected_option = ?, status = 'PENDING', rejection_reason = NULL, assigned_admin = ?, created_at = CURRENT_TIMESTAMP
+               WHERE id = ?`,
+              [selectedOption, assignedAdmin, existing.id],
+              (uErr) => {
+                if (uErr) return res.status(500).json({ error: 'Failed to update submission' });
+                res.json({
+                  success: true,
+                  status: 'PENDING',
+                  assignedAdmin,
+                  message: 'Answer updated! Admin will review your answer.',
                 });
               }
             );
-          });
+          } else {
+            // New submission
+            db.run(
+              `INSERT INTO quiz_task_submissions 
+               (session_id, user_id, quiz_type, question_id, question_text, selected_option, assigned_admin, status, reward_coins)
+               VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?)`,
+              [sessionId, userId, session.quiz_type, q26.id, q26.question_text, selectedOption, assignedAdmin, reward],
+              function (insErr) {
+                if (insErr) return res.status(500).json({ error: 'Failed to record answer' });
+
+                db.run(
+                  `UPDATE quiz_sessions SET status = 'TASK_SUBMITTED' WHERE id = ?`,
+                  [sessionId]
+                );
+
+                res.json({
+                  success: true,
+                  status: 'PENDING',
+                  assignedAdmin,
+                  message: 'Answer submitted! Admin will verify and approve.',
+                });
+              }
+            );
+          }
         });
-      }
-    );
+      });
+    });
   });
 });
 
 // ---------------------------------------------------------------------------
-// 7. GET /api/quiz/session/:sessionId/check-timer
-// Direct polling for 5-minute timer status
+// 7. GET /api/quiz/session/:sessionId/check-timer (Status Check)
 // ---------------------------------------------------------------------------
 router.get('/session/:sessionId/check-timer', authenticateToken, (req, res) => {
   const userId = req.user.id;
@@ -525,18 +485,14 @@ router.get('/session/:sessionId/check-timer', authenticateToken, (req, res) => {
     (err, sub) => {
       if (err || !sub) return res.status(404).json({ error: 'Submission not found' });
 
-      const expTime = new Date(sub.timer_expires_at).getTime();
-      const nowTime = new Date().getTime();
-      const remainingSec = Math.max(0, Math.floor((expTime - nowTime) / 1000));
-
       res.json({
         submissionId: sub.id,
         quizType: sub.quiz_type,
         status: sub.status,
         isRewardCredited: sub.is_reward_credited === 1,
-        remainingSeconds: remainingSec,
         rewardCoins: sub.reward_coins,
         rejectionReason: sub.rejection_reason,
+        assignedAdmin: sub.assigned_admin,
       });
     }
   );
@@ -544,7 +500,6 @@ router.get('/session/:sessionId/check-timer', authenticateToken, (req, res) => {
 
 // ---------------------------------------------------------------------------
 // 8. GET /api/quiz/history
-// User's quiz session and task review history
 // ---------------------------------------------------------------------------
 router.get('/history', authenticateToken, (req, res) => {
   const userId = req.user.id;
@@ -559,13 +514,11 @@ router.get('/history', authenticateToken, (req, res) => {
       sub.id as submission_id,
       sub.status as submission_status,
       sub.reward_coins,
-      sub.screenshot_url,
+      sub.selected_option,
       sub.rejection_reason,
-      sub.credited_at,
-      t.title as task_title
+      sub.assigned_admin
     FROM quiz_sessions s
     LEFT JOIN quiz_task_submissions sub ON s.id = sub.session_id
-    LEFT JOIN quiz_tasks t ON sub.task_id = t.id
     WHERE s.user_id = ?
     ORDER BY s.created_at DESC LIMIT 50
   `;
