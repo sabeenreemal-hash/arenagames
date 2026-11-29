@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Arena Games — Quiz & Earn Administration</title>
+  <title>Arena Games — Quiz & Earn Center</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { background: #0c0f1d; color: #f1f3f9; padding: 24px; }
@@ -18,52 +18,54 @@
     .stat-card p { font-size: 24px; font-weight: 700; color: #fff; }
     .filters { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; background: #161b33; padding: 12px; border-radius: 8px; }
     select, input, button { background: #0c0f1d; border: 1px solid #2e3a6b; color: #fff; padding: 8px 14px; border-radius: 6px; }
-    table { width: 100%; border-collapse: collapse; background: #161b33; border-radius: 8px; overflow: hidden; }
+    table { width: 100%; border-collapse: collapse; background: #161b33; border-radius: 8px; overflow: hidden; margin-top: 12px; }
     th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid #21294e; font-size: 14px; }
     th { background: #1c2344; color: #8ea1c1; }
     .badge { padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; }
-    .badge-WAITING { background: #ffb703; color: #000; }
-    .badge-CREDITED { background: #06d6a0; color: #000; }
-    .badge-APPROVED { background: #3a86ff; color: #fff; }
+    .badge-PENDING { background: #ffb703; color: #000; }
+    .badge-APPROVED { background: #06d6a0; color: #000; }
     .badge-REJECTED { background: #ef476f; color: #fff; }
-    .btn-approve { background: #06d6a0; color: #000; border: none; padding: 6px 12px; font-weight: bold; cursor: pointer; }
-    .btn-reject { background: #ef476f; color: #fff; border: none; padding: 6px 12px; font-weight: bold; cursor: pointer; }
-    .thumb { width: 50px; height: 50px; border-radius: 6px; object-fit: cover; cursor: pointer; }
+    .btn-approve { background: #06d6a0; color: #000; border: none; padding: 6px 12px; font-weight: bold; cursor: pointer; border-radius: 4px; }
+    .btn-reject { background: #ef476f; color: #fff; border: none; padding: 6px 12px; font-weight: bold; cursor: pointer; border-radius: 4px; }
+    .btn-delete { background: #551a28; color: #ff859e; border: 1px solid #ef476f; padding: 4px 8px; border-radius: 4px; cursor: pointer; }
     .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); align-items: center; justify-content: center; z-index: 999; }
-    .modal-content { background: #161b33; padding: 24px; border-radius: 12px; max-width: 500px; width: 90%; }
+    .modal-content { background: #161b33; padding: 24px; border-radius: 12px; max-width: 480px; width: 90%; }
+    .ans-match { color: #06d6a0; font-weight: bold; }
+    .ans-mismatch { color: #ef476f; font-weight: bold; }
   </style>
 </head>
 <body>
 
   <div class="header">
     <h1>Arena Games — Quiz & Earn Center</h1>
-    <div style="font-size: 14px; color: #8e9bb0;">Nepal Time Server Active | 3-Admin Rotation</div>
+    <div style="font-size: 14px; color: #8e9bb0;">3-Admin Assignment: Ruby • Subash • Sabeen</div>
   </div>
 
   <div class="tabs">
     <button class="tab-btn active" onclick="switchTab('dashboard')">Overview & Metrics</button>
-    <button class="tab-btn" onclick="switchTab('submissions')">Task Review Queue</button>
-    <button class="tab-btn" onclick="switchTab('questions')">Questions Pool</button>
+    <button class="tab-btn" onclick="switchTab('submissions')">Question 26 Review Queue</button>
+    <button class="tab-btn" onclick="switchTab('q26Pool')">26th Quiz Questions</button>
+    <button class="tab-btn" onclick="switchTab('qPool')">Questions 1–25 Pool</button>
   </div>
 
-  <!-- Tab 1: Dashboard Metrics -->
+  <!-- TAB 1: METRICS -->
   <div id="tab-dashboard">
-    <div class="stats-grid" id="statsGrid">
+    <div class="stats-grid">
       <div class="stat-card"><h3>Total Sessions</h3><p id="stSessions">0</p></div>
       <div class="stat-card"><h3>Type A Sessions</h3><p id="stTypeA">0</p></div>
       <div class="stat-card"><h3>Type B Sessions</h3><p id="stTypeB">0</p></div>
-      <div class="stat-card"><h3>Submitted Tasks</h3><p id="stSubmitted">0</p></div>
-      <div class="stat-card"><h3>Waiting Review</h3><p id="stWaiting" style="color:#ffb703;">0</p></div>
-      <div class="stat-card"><h3>Auto-Credited</h3><p id="stCredited" style="color:#06d6a0;">0</p></div>
-      <div class="stat-card"><h3>Total Coins Distributed</h3><p id="stCoins" style="color:#ffd166;">0</p></div>
-      <div class="stat-card"><h3>Active Players</h3><p id="stUsers">0</p></div>
+      <div class="stat-card"><h3>Q26 Submissions</h3><p id="stSubmitted">0</p></div>
+      <div class="stat-card"><h3>Pending Review</h3><p id="stPending" style="color:#ffb703;">0</p></div>
+      <div class="stat-card"><h3>Approved</h3><p id="stApproved" style="color:#06d6a0;">0</p></div>
+      <div class="stat-card"><h3>Rejected</h3><p id="stRejected" style="color:#ef476f;">0</p></div>
+      <div class="stat-card"><h3>Coins Distributed</h3><p id="stCoins" style="color:#ffd166;">0</p></div>
     </div>
   </div>
 
-  <!-- Tab 2: Submissions Queue -->
+  <!-- TAB 2: REVIEW QUEUE -->
   <div id="tab-submissions" style="display:none;">
     <div class="filters">
-      <label>Reviewer:</label>
+      <label>Assigned Admin:</label>
       <select id="filterAdmin" onchange="loadSubmissions()">
         <option value="ALL">All Reviewers</option>
         <option value="Ruby">Ruby</option>
@@ -74,8 +76,7 @@
       <label style="margin-left:16px;">Status:</label>
       <select id="filterStatus" onchange="loadSubmissions()">
         <option value="ALL">All Statuses</option>
-        <option value="WAITING">WAITING</option>
-        <option value="CREDITED">CREDITED</option>
+        <option value="PENDING" selected>PENDING</option>
         <option value="APPROVED">APPROVED</option>
         <option value="REJECTED">REJECTED</option>
       </select>
@@ -88,9 +89,10 @@
           <th>ID</th>
           <th>User</th>
           <th>Type</th>
-          <th>Proof</th>
-          <th>Assigned To</th>
-          <th>Reward</th>
+          <th>Question 26</th>
+          <th>User Answer</th>
+          <th>Correct Answer</th>
+          <th>Admin</th>
           <th>Status</th>
           <th>Actions</th>
         </tr>
@@ -99,12 +101,96 @@
     </table>
   </div>
 
-  <!-- Modal for Rejection -->
+  <!-- TAB 3: 26th QUIZ QUESTIONS POOL -->
+  <div id="tab-q26Pool" style="display:none;">
+    <div class="stat-card" style="margin-bottom:20px;">
+      <h3 style="color:#ffb703; font-size:16px; margin-bottom:12px;">Add Question for Quiz 26</h3>
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+        <input type="text" id="q26Text" placeholder="Question Text (e.g. What is the capital of Nepal?)" style="grid-column: span 2;" />
+        <input type="text" id="q26A" placeholder="Option A" />
+        <input type="text" id="q26B" placeholder="Option B" />
+        <input type="text" id="q26C" placeholder="Option C" />
+        <input type="text" id="q26D" placeholder="Option D" />
+        <select id="q26Correct">
+          <option value="A">Correct: Option A</option>
+          <option value="B">Correct: Option B</option>
+          <option value="C">Correct: Option C</option>
+          <option value="D">Correct: Option D</option>
+        </select>
+        <select id="q26Type">
+          <option value="ALL">For Both Type A & B</option>
+          <option value="TYPE_A">Type A Only (100 Coins)</option>
+          <option value="TYPE_B">Type B Only (50 Coins)</option>
+        </select>
+      </div>
+      <button onclick="saveQuestion26()" style="margin-top:14px; background:#06d6a0; color:#000; font-weight:bold; cursor:pointer;">
+        + Add Question 26 to Pool
+      </button>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Type</th>
+          <th>Question</th>
+          <th>Options</th>
+          <th>Correct</th>
+          <th>Reward</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="q26Table"></tbody>
+    </table>
+  </div>
+
+  <!-- TAB 4: STANDARD QUESTIONS (1-25) POOL -->
+  <div id="tab-qPool" style="display:none;">
+    <div class="stat-card" style="margin-bottom:20px;">
+      <h3 style="color:#3a86ff; font-size:16px; margin-bottom:12px;">Add Standard Question (1–25)</h3>
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+        <input type="text" id="qText" placeholder="Question Text" style="grid-column: span 2;" />
+        <input type="text" id="qA" placeholder="Option A" />
+        <input type="text" id="qB" placeholder="Option B" />
+        <input type="text" id="qC" placeholder="Option C" />
+        <input type="text" id="qD" placeholder="Option D" />
+        <select id="qCorrect">
+          <option value="A">Correct: A</option>
+          <option value="B">Correct: B</option>
+          <option value="C">Correct: C</option>
+          <option value="D">Correct: D</option>
+        </select>
+        <select id="qCategory">
+          <option value="MATH">Math</option>
+          <option value="MATCH">Number Match</option>
+          <option value="GK">General Knowledge</option>
+        </select>
+      </div>
+      <button onclick="saveStandardQuestion()" style="margin-top:14px; background:#3a86ff; color:#fff; font-weight:bold; cursor:pointer;">
+        + Add to Questions 1-25 Pool
+      </button>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Category</th>
+          <th>Question</th>
+          <th>Correct</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="qTable"></tbody>
+    </table>
+  </div>
+
+  <!-- REJECTION MODAL -->
   <div class="modal" id="rejectModal">
     <div class="modal-content">
-      <h3 style="margin-bottom:12px; color:#ef476f;">Reject Task Proof</h3>
-      <p style="font-size:13px; color:#a0aec0; margin-bottom:12px;">Coins will be immediately deducted from the user's wallet if already credited.</p>
-      <textarea id="rejectReason" style="width:100%; height:80px; margin-bottom:16px; background:#0c0f1d; color:#fff; padding:8px; border-radius:6px; border:1px solid #2e3a6b;" placeholder="Enter rejection reason..."></textarea>
+      <h3 style="margin-bottom:12px; color:#ef476f;">Reject Answer</h3>
+      <p style="font-size:13px; color:#a0aec0; margin-bottom:12px;">The user will be notified of this reason and can immediately re-apply.</p>
+      <textarea id="rejectReason" style="width:100%; height:80px; margin-bottom:16px; background:#0c0f1d; color:#fff; padding:8px; border-radius:6px; border:1px solid #2e3a6b;" placeholder="Incorrect answer. Please re-apply..."></textarea>
       <div style="display:flex; justify-content:flex-end; gap:8px;">
         <button onclick="closeModal()">Cancel</button>
         <button class="btn-reject" onclick="confirmReject()">Confirm Rejection</button>
@@ -120,8 +206,13 @@
       event.target.classList.add('active');
       document.getElementById('tab-dashboard').style.display = name === 'dashboard' ? 'block' : 'none';
       document.getElementById('tab-submissions').style.display = name === 'submissions' ? 'block' : 'none';
+      document.getElementById('tab-q26Pool').style.display = name === 'q26Pool' ? 'block' : 'none';
+      document.getElementById('tab-qPool').style.display = name === 'qPool' ? 'block' : 'none';
+
       if (name === 'dashboard') loadStats();
       if (name === 'submissions') loadSubmissions();
+      if (name === 'q26Pool') loadQ26Pool();
+      if (name === 'qPool') loadQPool();
     }
 
     async function loadStats() {
@@ -131,10 +222,10 @@
       document.getElementById('stTypeA').innerText = data.totalTypeA || 0;
       document.getElementById('stTypeB').innerText = data.totalTypeB || 0;
       document.getElementById('stSubmitted').innerText = data.totalSubmittedTasks || 0;
-      document.getElementById('stWaiting').innerText = data.waitingTasks || 0;
-      document.getElementById('stCredited').innerText = data.creditedTasks || 0;
+      document.getElementById('stPending').innerText = data.pendingTasks || 0;
+      document.getElementById('stApproved').innerText = data.approvedTasks || 0;
+      document.getElementById('stRejected').innerText = data.rejectedTasks || 0;
       document.getElementById('stCoins').innerText = (data.totalCoinsDistributed || 0).toLocaleString();
-      document.getElementById('stUsers').innerText = data.totalActiveUsers || 0;
     }
 
     async function loadSubmissions() {
@@ -146,18 +237,22 @@
       tbody.innerHTML = '';
 
       data.forEach(sub => {
+        const isMatch = sub.correct_option && sub.selected_option === sub.correct_option;
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td>#${sub.id}</td>
-          <td><strong>${sub.username}</strong><br><span style="font-size:11px;color:#8e9bb0;">ID: ${sub.user_id}</span></td>
+          <td><strong>${sub.username}</strong></td>
           <td>${sub.quiz_type}</td>
-          <td><a href="${sub.screenshot_url}" target="_blank"><img src="${sub.screenshot_url}" class="thumb"/></a></td>
+          <td>${sub.question_text || 'Q26 Question'}</td>
+          <td><span class="${isMatch ? 'ans-match' : 'ans-mismatch'}">Option ${sub.selected_option}</span></td>
+          <td><span class="ans-match">Option ${sub.correct_option || 'N/A'}</span></td>
           <td><span style="color:#3a86ff; font-weight:bold;">${sub.assigned_admin}</span></td>
-          <td>+${sub.reward_coins}</td>
           <td><span class="badge badge-${sub.status}">${sub.status}</span></td>
           <td>
-            ${sub.status !== 'APPROVED' ? `<button class="btn-approve" onclick="approveSub(${sub.id})">Approve</button>` : ''}
-            ${sub.status !== 'REJECTED' ? `<button class="btn-reject" onclick="openRejectModal(${sub.id})">Reject</button>` : ''}
+            ${sub.status === 'PENDING' ? `
+              <button class="btn-approve" onclick="approveSub(${sub.id})">Approve</button>
+              <button class="btn-reject" onclick="openRejectModal(${sub.id})">Reject</button>
+            ` : '-'}
           </td>
         `;
         tbody.appendChild(tr);
@@ -173,7 +268,7 @@
       });
       const data = await res.json();
       if (data.success) {
-        alert('Approved!');
+        alert(data.message);
         loadSubmissions();
       }
     }
@@ -190,7 +285,6 @@
 
     async function confirmReject() {
       const reason = document.getElementById('rejectReason').value;
-      if (!reason) return alert('Enter reason');
       const reviewer = document.getElementById('filterAdmin').value === 'ALL' ? 'Ruby' : document.getElementById('filterAdmin').value;
       const res = await fetch(`/api/admin/quiz/submissions/${currentSubId}/reject`, {
         method: 'POST',
@@ -203,6 +297,103 @@
         closeModal();
         loadSubmissions();
       }
+    }
+
+    // 26th Questions Pool
+    async function loadQ26Pool() {
+      const res = await fetch('/api/admin/quiz/26-questions');
+      const data = await res.json();
+      const tbody = document.getElementById('q26Table');
+      tbody.innerHTML = '';
+      data.forEach(q => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>#${q.id}</td>
+          <td>${q.quiz_type}</td>
+          <td><strong>${q.question_text}</strong></td>
+          <td>A: ${q.option_a} | B: ${q.option_b} | C: ${q.option_c} | D: ${q.option_d}</td>
+          <td style="color:#06d6a0; font-weight:bold;">${q.correct_option}</td>
+          <td>+${q.reward_coins}</td>
+          <td><button class="btn-delete" onclick="deleteQ26(${q.id})">Delete</button></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function saveQuestion26() {
+      const payload = {
+        questionText: document.getElementById('q26Text').value,
+        optionA: document.getElementById('q26A').value,
+        optionB: document.getElementById('q26B').value,
+        optionC: document.getElementById('q26C').value,
+        optionD: document.getElementById('q26D').value,
+        correctOption: document.getElementById('q26Correct').value,
+        quizType: document.getElementById('q26Type').value,
+      };
+      if (!payload.questionText || !payload.optionA || !payload.optionB) return alert('Fill in question and options');
+      const res = await fetch('/api/admin/quiz/26-questions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (data.success) {
+        alert('Question 26 added!');
+        document.getElementById('q26Text').value = '';
+        loadQ26Pool();
+      }
+    }
+
+    async function deleteQ26(id) {
+      if (!confirm('Delete this Question 26?')) return;
+      await fetch(`/api/admin/quiz/26-questions/${id}`, { method: 'DELETE' });
+      loadQ26Pool();
+    }
+
+    // Standard Questions (1–25) Pool
+    async function loadQPool() {
+      const res = await fetch('/api/admin/quiz/questions');
+      const data = await res.json();
+      const tbody = document.getElementById('qTable');
+      tbody.innerHTML = '';
+      data.forEach(q => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>#${q.id}</td>
+          <td>${q.category}</td>
+          <td>${q.question_text}</td>
+          <td style="color:#06d6a0; font-weight:bold;">${q.correct_option}</td>
+          <td><button class="btn-delete" onclick="deleteQ(${q.id})">Delete</button></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function saveStandardQuestion() {
+      const payload = {
+        questionText: document.getElementById('qText').value,
+        optionA: document.getElementById('qA').value,
+        optionB: document.getElementById('qB').value,
+        optionC: document.getElementById('qC').value,
+        optionD: document.getElementById('qD').value,
+        correctOption: document.getElementById('qCorrect').value,
+        category: document.getElementById('qCategory').value,
+      };
+      if (!payload.questionText) return alert('Enter question text');
+      await fetch('/api/admin/quiz/questions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      alert('Question added!');
+      document.getElementById('qText').value = '';
+      loadQPool();
+    }
+
+    async function deleteQ(id) {
+      if (!confirm('Delete this question?')) return;
+      await fetch(`/api/admin/quiz/questions/${id}`, { method: 'DELETE' });
+      loadQPool();
     }
 
     loadStats();
