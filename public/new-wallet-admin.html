@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Arena Games - Monthly Wallet Command Center</title>
+  <title>Arena Games • Monthly Wallet Center</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
   <style>
@@ -23,7 +23,6 @@
 </head>
 <body class="p-4">
   <div class="container-fluid">
-    <!-- Header -->
     <div class="d-flex justify-content-between align-items-center mb-4 pb-2 border-bottom border-secondary">
       <div>
         <h2 class="fw-bold mb-0 text-white"><i class="bi bi-wallet2 text-success me-2"></i>Arena Games • Monthly Wallet Center</h2>
@@ -31,7 +30,7 @@
       </div>
       <div>
         <button class="btn btn-outline-light btn-sm me-2" onclick="loadAll()"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
-        <span class="badge bg-success py-2 px-3">System Online</span>
+        <span class="badge bg-success py-2 px-3" id="system-status-badge">Checking API...</span>
       </div>
     </div>
 
@@ -62,14 +61,14 @@
         <div class="card p-3 border-warning">
           <span class="text-warning small fw-bold">PENDING REDEMPTIONS</span>
           <div class="stat-badge text-warning" id="stat-pending-count">-</div>
-          <small class="text-muted" id="stat-pending-payout">₹0.00 NPR requested</small>
+          <small class="text-muted" id="stat-pending-payout">₹0 NPR requested</small>
         </div>
       </div>
       <div class="col-md-3">
         <div class="card p-3 border-success">
           <span class="text-success small fw-bold">COMPLETED PAYOUTS</span>
           <div class="stat-badge text-success" id="stat-approved-count">-</div>
-          <small class="text-muted" id="stat-approved-payout">₹0.00 NPR total settled</small>
+          <small class="text-muted" id="stat-approved-payout">₹0 NPR total settled</small>
         </div>
       </div>
     </div>
@@ -184,7 +183,6 @@
           <div class="col-md-6">
             <div class="card p-3">
               <h5 class="fw-bold text-white mb-3"><i class="bi bi-tags-fill text-success me-2"></i>Redemption Tiers (JSON)</h5>
-              <p class="text-muted small">Configure coin amounts, cash conversion, and promotional bonus flags.</p>
               <textarea id="cfg-tiers-json" rows="8" class="form-control bg-dark text-white font-monospace border-secondary mb-3"></textarea>
               <button class="btn btn-outline-info" onclick="saveConfigJson('redemption_tiers', 'cfg-tiers-json')">Update Tiers</button>
 
@@ -214,7 +212,15 @@
     async function loadOverview() {
       try {
         const res = await fetch(`${API}/admin/overview`);
+        if (!res.ok) {
+          document.getElementById('system-status-badge').className = 'badge bg-danger py-2 px-3';
+          document.getElementById('system-status-badge').innerText = `API Offline (${res.status})`;
+          return;
+        }
         const d = await res.json();
+        document.getElementById('system-status-badge').className = 'badge bg-success py-2 px-3';
+        document.getElementById('system-status-badge').innerText = 'System Online';
+
         document.getElementById('stat-total-users').innerText = Number(d.total_users || 0).toLocaleString();
         document.getElementById('stat-new-users').innerText = Number(d.new_users_7d || 0).toLocaleString();
         document.getElementById('stat-old-users').innerText = Number(d.old_users_30d || 0).toLocaleString();
@@ -223,7 +229,8 @@
         document.getElementById('stat-approved-count').innerText = Number(d.approved_count || 0).toLocaleString();
         document.getElementById('stat-approved-payout').innerText = `₹${(d.approved_payout || 0).toLocaleString()} NPR settled`;
       } catch (e) {
-        console.error(e);
+        document.getElementById('system-status-badge').className = 'badge bg-danger py-2 px-3';
+        document.getElementById('system-status-badge').innerText = 'API Connection Error';
       }
     }
 
@@ -236,8 +243,13 @@
         const res = await fetch(`${API}/admin/redemptions?status=${status}`);
         const rows = await res.json();
 
-        if (!rows || rows.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-secondary">No requests found.</td></tr>';
+        if (!res.ok || !Array.isArray(rows)) {
+          tbody.innerHTML = `<tr><td colspan="8" class="text-danger text-center py-4">API Error (${res.status}): ${rows.error || 'Endpoint not responding. Did you restart node server.js?'}</td></tr>`;
+          return;
+        }
+
+        if (rows.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-secondary">No redemption requests found.</td></tr>';
           return;
         }
 
@@ -253,7 +265,7 @@
                 <small class="text-secondary">${r.email || 'UID: ' + r.user_id}</small>
               </td>
               <td>
-                <span class="text-warning fw-bold">${r.coin_amount.toLocaleString()} 🪙</span><br>
+                <span class="text-warning fw-bold">${(r.coin_amount || 0).toLocaleString()} 🪙</span><br>
                 <span class="text-success fw-bold">₹${r.payout_amount} ${r.currency}</span>
                 ${r.bonus_note ? `<br><small class="text-info">${r.bonus_note}</small>` : ''}
               </td>
@@ -325,6 +337,16 @@
         const res = await fetch(`${API}/admin/users?q=${encodeURIComponent(q)}`);
         const users = await res.json();
 
+        if (!res.ok || !Array.isArray(users)) {
+          tbody.innerHTML = `<tr><td colspan="7" class="text-danger text-center">API Error: ${users.error || res.statusText}</td></tr>`;
+          return;
+        }
+
+        if (users.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-secondary">No users found.</td></tr>';
+          return;
+        }
+
         tbody.innerHTML = users.map(u => {
           const registered = new Date(u.created_at);
           const now = new Date();
@@ -359,6 +381,7 @@
     async function loadConfig() {
       try {
         const res = await fetch(`${API}/admin/config`);
+        if (!res.ok) return;
         const cfg = await res.json();
         document.getElementById('cfg-cycle-days').value = cfg.cycle_days || 30;
         document.getElementById('cfg-whatsapp').value = cfg.whatsapp_number || '';
