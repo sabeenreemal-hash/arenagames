@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Arena Games — Quiz & Earn Administration</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: #0c0f1d; color: #f1f3f9; padding: 24px; }
+    .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1f274a; padding-bottom: 16px; margin-bottom: 24px; }
+    h1 { font-size: 24px; font-weight: 700; color: #ffb703; }
+    .tabs { display: flex; gap: 12px; margin-bottom: 24px; }
+    .tab-btn { background: #161b33; border: 1px solid #2a3463; color: #a0aec0; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+    .tab-btn.active { background: #3a86ff; color: #fff; border-color: #3a86ff; }
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .stat-card { background: #161b33; padding: 16px; border-radius: 12px; border: 1px solid #252e56; }
+    .stat-card h3 { font-size: 13px; color: #8e9bb0; margin-bottom: 8px; text-transform: uppercase; }
+    .stat-card p { font-size: 24px; font-weight: 700; color: #fff; }
+    .filters { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; background: #161b33; padding: 12px; border-radius: 8px; }
+    select, input, button { background: #0c0f1d; border: 1px solid #2e3a6b; color: #fff; padding: 8px 14px; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; background: #161b33; border-radius: 8px; overflow: hidden; }
+    th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid #21294e; font-size: 14px; }
+    th { background: #1c2344; color: #8ea1c1; }
+    .badge { padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; }
+    .badge-WAITING { background: #ffb703; color: #000; }
+    .badge-CREDITED { background: #06d6a0; color: #000; }
+    .badge-APPROVED { background: #3a86ff; color: #fff; }
+    .badge-REJECTED { background: #ef476f; color: #fff; }
+    .btn-approve { background: #06d6a0; color: #000; border: none; padding: 6px 12px; font-weight: bold; cursor: pointer; }
+    .btn-reject { background: #ef476f; color: #fff; border: none; padding: 6px 12px; font-weight: bold; cursor: pointer; }
+    .thumb { width: 50px; height: 50px; border-radius: 6px; object-fit: cover; cursor: pointer; }
+    .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); align-items: center; justify-content: center; z-index: 999; }
+    .modal-content { background: #161b33; padding: 24px; border-radius: 12px; max-width: 500px; width: 90%; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <h1>Arena Games — Quiz & Earn Center</h1>
+    <div style="font-size: 14px; color: #8e9bb0;">Nepal Time Server Active | 3-Admin Rotation</div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('dashboard')">Overview & Metrics</button>
+    <button class="tab-btn" onclick="switchTab('submissions')">Task Review Queue</button>
+    <button class="tab-btn" onclick="switchTab('questions')">Questions Pool</button>
+  </div>
+
+  <!-- Tab 1: Dashboard Metrics -->
+  <div id="tab-dashboard">
+    <div class="stats-grid" id="statsGrid">
+      <div class="stat-card"><h3>Total Sessions</h3><p id="stSessions">0</p></div>
+      <div class="stat-card"><h3>Type A Sessions</h3><p id="stTypeA">0</p></div>
+      <div class="stat-card"><h3>Type B Sessions</h3><p id="stTypeB">0</p></div>
+      <div class="stat-card"><h3>Submitted Tasks</h3><p id="stSubmitted">0</p></div>
+      <div class="stat-card"><h3>Waiting Review</h3><p id="stWaiting" style="color:#ffb703;">0</p></div>
+      <div class="stat-card"><h3>Auto-Credited</h3><p id="stCredited" style="color:#06d6a0;">0</p></div>
+      <div class="stat-card"><h3>Total Coins Distributed</h3><p id="stCoins" style="color:#ffd166;">0</p></div>
+      <div class="stat-card"><h3>Active Players</h3><p id="stUsers">0</p></div>
+    </div>
+  </div>
+
+  <!-- Tab 2: Submissions Queue -->
+  <div id="tab-submissions" style="display:none;">
+    <div class="filters">
+      <label>Reviewer:</label>
+      <select id="filterAdmin" onchange="loadSubmissions()">
+        <option value="ALL">All Reviewers</option>
+        <option value="Ruby">Ruby</option>
+        <option value="Subash">Subash</option>
+        <option value="Sabeen">Sabeen</option>
+      </select>
+
+      <label style="margin-left:16px;">Status:</label>
+      <select id="filterStatus" onchange="loadSubmissions()">
+        <option value="ALL">All Statuses</option>
+        <option value="WAITING">WAITING</option>
+        <option value="CREDITED">CREDITED</option>
+        <option value="APPROVED">APPROVED</option>
+        <option value="REJECTED">REJECTED</option>
+      </select>
+      <button style="margin-left: auto;" onclick="loadSubmissions()">Refresh</button>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>User</th>
+          <th>Type</th>
+          <th>Proof</th>
+          <th>Assigned To</th>
+          <th>Reward</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="subTable"></tbody>
+    </table>
+  </div>
+
+  <!-- Modal for Rejection -->
+  <div class="modal" id="rejectModal">
+    <div class="modal-content">
+      <h3 style="margin-bottom:12px; color:#ef476f;">Reject Task Proof</h3>
+      <p style="font-size:13px; color:#a0aec0; margin-bottom:12px;">Coins will be immediately deducted from the user's wallet if already credited.</p>
+      <textarea id="rejectReason" style="width:100%; height:80px; margin-bottom:16px; background:#0c0f1d; color:#fff; padding:8px; border-radius:6px; border:1px solid #2e3a6b;" placeholder="Enter rejection reason..."></textarea>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button onclick="closeModal()">Cancel</button>
+        <button class="btn-reject" onclick="confirmReject()">Confirm Rejection</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentSubId = null;
+
+    function switchTab(name) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      event.target.classList.add('active');
+      document.getElementById('tab-dashboard').style.display = name === 'dashboard' ? 'block' : 'none';
+      document.getElementById('tab-submissions').style.display = name === 'submissions' ? 'block' : 'none';
+      if (name === 'dashboard') loadStats();
+      if (name === 'submissions') loadSubmissions();
+    }
+
+    async function loadStats() {
+      const res = await fetch('/api/admin/quiz/stats');
+      const data = await res.json();
+      document.getElementById('stSessions').innerText = data.totalSessions || 0;
+      document.getElementById('stTypeA').innerText = data.totalTypeA || 0;
+      document.getElementById('stTypeB').innerText = data.totalTypeB || 0;
+      document.getElementById('stSubmitted').innerText = data.totalSubmittedTasks || 0;
+      document.getElementById('stWaiting').innerText = data.waitingTasks || 0;
+      document.getElementById('stCredited').innerText = data.creditedTasks || 0;
+      document.getElementById('stCoins').innerText = (data.totalCoinsDistributed || 0).toLocaleString();
+      document.getElementById('stUsers').innerText = data.totalActiveUsers || 0;
+    }
+
+    async function loadSubmissions() {
+      const admin = document.getElementById('filterAdmin').value;
+      const status = document.getElementById('filterStatus').value;
+      const res = await fetch(`/api/admin/quiz/submissions?admin=${admin}&status=${status}`);
+      const data = await res.json();
+      const tbody = document.getElementById('subTable');
+      tbody.innerHTML = '';
+
+      data.forEach(sub => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>#${sub.id}</td>
+          <td><strong>${sub.username}</strong><br><span style="font-size:11px;color:#8e9bb0;">ID: ${sub.user_id}</span></td>
+          <td>${sub.quiz_type}</td>
+          <td><a href="${sub.screenshot_url}" target="_blank"><img src="${sub.screenshot_url}" class="thumb"/></a></td>
+          <td><span style="color:#3a86ff; font-weight:bold;">${sub.assigned_admin}</span></td>
+          <td>+${sub.reward_coins}</td>
+          <td><span class="badge badge-${sub.status}">${sub.status}</span></td>
+          <td>
+            ${sub.status !== 'APPROVED' ? `<button class="btn-approve" onclick="approveSub(${sub.id})">Approve</button>` : ''}
+            ${sub.status !== 'REJECTED' ? `<button class="btn-reject" onclick="openRejectModal(${sub.id})">Reject</button>` : ''}
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function approveSub(id) {
+      const reviewer = document.getElementById('filterAdmin').value === 'ALL' ? 'Ruby' : document.getElementById('filterAdmin').value;
+      const res = await fetch(`/api/admin/quiz/submissions/${id}/approve`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reviewer })
+      });
+      const data = await res.json();
+      if (data.success) {
+        alert('Approved!');
+        loadSubmissions();
+      }
+    }
+
+    function openRejectModal(id) {
+      currentSubId = id;
+      document.getElementById('rejectModal').style.display = 'flex';
+    }
+
+    function closeModal() {
+      document.getElementById('rejectModal').style.display = 'none';
+      currentSubId = null;
+    }
+
+    async function confirmReject() {
+      const reason = document.getElementById('rejectReason').value;
+      if (!reason) return alert('Enter reason');
+      const reviewer = document.getElementById('filterAdmin').value === 'ALL' ? 'Ruby' : document.getElementById('filterAdmin').value;
+      const res = await fetch(`/api/admin/quiz/submissions/${currentSubId}/reject`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason, reviewer })
+      });
+      const data = await res.json();
+      if (data.success) {
+        alert(data.message);
+        closeModal();
+        loadSubmissions();
+      }
+    }
+
+    loadStats();
+  </script>
+</body>
+</html>
