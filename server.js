@@ -3,6 +3,7 @@
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
+const fs = require('fs');
 require('dotenv').config();
 
 // Ensure database initializes immediately
@@ -11,6 +12,12 @@ require('./database');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// Ensure upload folders exist safely on launch
+const quizUploadDir = path.join(__dirname, 'uploads', 'quiz');
+if (!fs.existsSync(quizUploadDir)) {
+  fs.mkdirSync(quizUploadDir, { recursive: true });
+}
+
 // ==========================================
 // 1. Global Middleware
 // ==========================================
@@ -18,11 +25,12 @@ app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-// Serve static assets from public/ (e.g. admin.html, arena.html, spin-wheel, high-low, multiplayer)
+// Serve static assets from public/ (e.g. admin.html, arena.html, spin-wheel, high-low, multiplayer, quiz-admin)
 app.use(express.static(path.join(__dirname, 'public')));
 
 // Serve uploaded screenshots publicly for verification
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+app.use('/uploads/quiz', express.static(path.join(__dirname, 'uploads', 'quiz')));
 
 // Request logger for debugging
 app.use((req, res, next) => {
@@ -58,6 +66,11 @@ const highLowAdminRoutes = require('./routes/highLowAdminRoutes'); // High or Lo
 const multiplayerRoutes = require('./routes/multiplayerRoutes');
 const multiplayerAdminRoutes = require('./routes/multiplayerAdmin');
 
+// Quiz & Earn System Routes & 5-Minute Auto-Creditor Service
+const quizRoutes = require('./routes/quizRoutes');
+const quizAdminRoutes = require('./routes/quizAdminRoutes');
+const { startQuizAutoCreditor } = require('./services/quizAutoCreditor');
+
 // ==========================================
 // 3. Mount Routes
 // ==========================================
@@ -79,6 +92,10 @@ app.use('/api/admin/high-low', highLowAdminRoutes); // High or Low Master Admini
 // Multiplayer API routes
 app.use('/api/multiplayer', multiplayerRoutes);
 app.use('/api/admin/multiplayer', multiplayerAdminRoutes);
+
+// Quiz & Earn API routes
+app.use('/api/quiz', quizRoutes);
+app.use('/api/admin/quiz', quizAdminRoutes);
 
 // ==========================================
 // 4. Base & Health Check Endpoints
@@ -107,6 +124,11 @@ app.get('/multiplayer', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'multiplayer', 'index.html'));
 });
 
+// Direct entry point for Quiz & Earn Admin Portal
+app.get('/quiz-admin', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'quiz-admin', 'index.html'));
+});
+
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'ONLINE',
@@ -130,10 +152,12 @@ app.use((err, req, res, next) => {
 });
 
 // ==========================================
-// 6. Start Server & Weekly Leaderboard Scheduler
+// 6. Start Server, Schedulers & Workers
 // ==========================================
 app.listen(PORT, () => {
   leaderboardRoutes.startWeeklyLeaderboardScheduler();
+  startQuizAutoCreditor(); // Starts background auto-credit for 5-minute task timers
+
   console.log(`=========================================`);
   console.log(`🚀 Arena Games Server running on port ${PORT}`);
   console.log(`🏆 Weekly Leaderboard Scheduler Active`);
@@ -144,5 +168,7 @@ app.listen(PORT, () => {
   console.log(`🎴 High or Low Web Portal available at /high-low`);
   console.log(`⚔️  Multiplayer Mini-Games Active at /api/multiplayer`);
   console.log(`🌐 Multiplayer Admin Portal available at /multiplayer`);
+  console.log(`🧠 Quiz & Earn System Active at /api/quiz`);
+  console.log(`👑 Quiz Admin Portal available at /quiz-admin`);
   console.log(`=========================================`);
 });
