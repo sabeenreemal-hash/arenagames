@@ -6,7 +6,6 @@ const db = require('../database');
 
 // ---------------------------------------------------------------------------
 // 1. GET /api/admin/quiz/stats
-// Comprehensive metrics for the Quiz Dashboard
 // ---------------------------------------------------------------------------
 router.get('/stats', (req, res) => {
   const stats = {};
@@ -28,12 +27,8 @@ router.get('/stats', (req, res) => {
       stats.totalSubmittedTasks = (r && r.count) || 0;
     });
 
-    db.get("SELECT COUNT(*) as count FROM quiz_task_submissions WHERE status = 'WAITING'", (err, r) => {
-      stats.waitingTasks = (r && r.count) || 0;
-    });
-
-    db.get("SELECT COUNT(*) as count FROM quiz_task_submissions WHERE status = 'CREDITED'", (err, r) => {
-      stats.creditedTasks = (r && r.count) || 0;
+    db.get("SELECT COUNT(*) as count FROM quiz_task_submissions WHERE status = 'PENDING'", (err, r) => {
+      stats.pendingTasks = (r && r.count) || 0;
     });
 
     db.get("SELECT COUNT(*) as count FROM quiz_task_submissions WHERE status = 'APPROVED'", (err, r) => {
@@ -60,7 +55,7 @@ router.get('/stats', (req, res) => {
 
 // ---------------------------------------------------------------------------
 // 2. GET /api/admin/quiz/submissions
-// Filter submissions by admin ('Ruby', 'Subash', 'Sabeen', 'ALL') & status
+// Review queue: compares user's chosen option with the correct option
 // ---------------------------------------------------------------------------
 router.get('/submissions', (req, res) => {
   const { admin, status } = req.query;
@@ -69,12 +64,12 @@ router.get('/submissions', (req, res) => {
     SELECT 
       s.*, 
       u.username, 
-      u.email, 
-      u.balance,
-      t.title as task_title
+      u.email,
+      q.correct_option,
+      q.option_a, q.option_b, q.option_c, q.option_d
     FROM quiz_task_submissions s
     JOIN users u ON s.user_id = u.id
-    JOIN quiz_tasks t ON s.task_id = t.id
+    LEFT JOIN quiz_26_questions q ON s.question_id = q.id
     WHERE 1=1
   `;
   const params = [];
@@ -99,7 +94,7 @@ router.get('/submissions', (req, res) => {
 
 // ---------------------------------------------------------------------------
 // 3. POST /api/admin/quiz/submissions/:id/approve
-// Approves task proof
+// Approves Question 26 and immediately credits wallet
 // ---------------------------------------------------------------------------
 router.post('/submissions/:id/approve', (req, res) => {
   const subId = req.params.id;
@@ -112,22 +107,19 @@ router.post('/submissions/:id/approve', (req, res) => {
     db.serialize(() => {
       db.run('BEGIN TRANSACTION');
 
-      // If for any reason the 5-min timer hasn't credited yet, credit it now
-      if (sub.is_reward_credited === 0) {
-        db.run(
-          `UPDATE users 
-           SET balance = balance + ?, 
-               total_coins_earned = COALESCE(total_coins_earned, 0) + ? 
-           WHERE id = ?`,
-          [sub.reward_coins, sub.reward_coins, sub.user_id]
-        );
+      db.run(
+        `UPDATE users 
+         SET balance = balance + ?, 
+             total_coins_earned = COALESCE(total_coins_earned, 0) + ? 
+         WHERE id = ?`,
+        [sub.reward_coins, sub.reward_coins, sub.user_id]
+      );
 
-        db.run(
-          `INSERT INTO transactions (user_id, type, amount, reference_id) 
-           VALUES (?, 'QUIZ_TASK_REWARD', ?, ?)`,
-          [sub.user_id, sub.reward_coins, `QUIZ_TASK_${sub.quiz_type}_SUB_${sub.id}`]
-        );
-      }
+      db.run(
+        `INSERT INTO transactions (user_id, type, amount, reference_id) 
+         VALUES (?, 'QUIZ_TASK_REWARD', ?, ?)`,
+        [sub.user_id, sub.reward_coins, `QUIZ_26_SUB_${sub.id}`]
+      );
 
       db.run(
         `UPDATE quiz_task_submissions 
@@ -149,7 +141,7 @@ router.post('/submissions/:id/approve', (req, res) => {
 
       db.run('COMMIT', (commitErr) => {
         if (commitErr) return res.status(500).json({ error: 'Approval commit failed' });
-        res.json({ success: true, message: 'Submission approved successfully!' });
+        res.json({ success: true, message: `Approved! +${sub.reward_coins} coins credited to user.` });
       });
     });
   });
@@ -157,65 +149,29 @@ router.post('/submissions/:id/approve', (req, res) => {
 
 // ---------------------------------------------------------------------------
 // 4. POST /api/admin/quiz/submissions/:id/reject
-// Rejects task proof and deducts credited coins from user's wallet
+// Rejects Question 26 (Allows user to immediately re-apply!)
 // ---------------------------------------------------------------------------
 router.post('/submissions/:id/reject', (req, res) => {
   const subId = req.params.id;
   const { reason, reviewer } = req.body;
 
-  if (!reason || !reason.trim()) {
-    return res.status(400).json({ error: 'Rejection reason is required.' });
-  }
-
-  db.get('SELECT * FROM quiz_task_submissions WHERE id = ?', [subId], (err, sub) => {
-    if (err || !sub) return res.status(404).json({ error: 'Submission not found' });
-    if (sub.status === 'REJECTED') {
-      return res.status(400).json({ error: 'Submission is already rejected.' });
+  db.run(
+    `UPDATE quiz_task_submissions 
+     SET status = 'REJECTED', 
+         rejection_reason = ?, 
+         reviewed_by = ?, 
+         reviewed_at = CURRENT_TIMESTAMP 
+     WHERE id = ?`,
+    [reason || 'Incorrect answer selected. Please choose the correct option and re-apply.', reviewer || 'Admin', subId],
+    (err) => {
+      if (err) return res.status(500).json({ error: 'Rejection failed' });
+      res.json({ success: true, message: 'Answer marked rejected. User can now re-apply.' });
     }
-
-    db.serialize(() => {
-      db.run('BEGIN TRANSACTION');
-
-      // Deduct coins if they were already auto-credited or previously credited
-      if (sub.is_reward_credited === 1) {
-        db.run(
-          `UPDATE users 
-           SET balance = balance - ? 
-           WHERE id = ?`,
-          [sub.reward_coins, sub.user_id]
-        );
-
-        db.run(
-          `INSERT INTO transactions (user_id, type, amount, reference_id) 
-           VALUES (?, 'QUIZ_TASK_REJECTED_DEDUCTION', ?, ?)`,
-          [sub.user_id, -sub.reward_coins, `DEDUCT_SUB_${sub.id}`]
-        );
-      }
-
-      db.run(
-        `UPDATE quiz_task_submissions 
-         SET status = 'REJECTED', 
-             rejection_reason = ?, 
-             reviewed_by = ?, 
-             reviewed_at = CURRENT_TIMESTAMP 
-         WHERE id = ?`,
-        [reason.trim(), reviewer || 'Admin', subId]
-      );
-
-      db.run('COMMIT', (commitErr) => {
-        if (commitErr) return res.status(500).json({ error: 'Rejection failed' });
-        res.json({
-          success: true,
-          message: `Submission rejected. ${sub.is_reward_credited === 1 ? 'Deducted ' + sub.reward_coins + ' coins from wallet.' : ''}`,
-        });
-      });
-    });
-  });
+  );
 });
 
 // ---------------------------------------------------------------------------
 // 5. POST /api/admin/quiz/submissions/:id/reassign
-// Super Admin Reassignment
 // ---------------------------------------------------------------------------
 router.post('/submissions/:id/reassign', (req, res) => {
   const subId = req.params.id;
@@ -236,7 +192,42 @@ router.post('/submissions/:id/reassign', (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// 6. Question Management (CRUD)
+// 6. Question 26 Pool CRUD
+// ---------------------------------------------------------------------------
+router.get('/26-questions', (req, res) => {
+  db.all('SELECT * FROM quiz_26_questions ORDER BY id DESC', (err, rows) => {
+    if (err) return res.status(500).json({ error: 'Failed to fetch Question 26 items' });
+    res.json(rows || []);
+  });
+});
+
+router.post('/26-questions', (req, res) => {
+  const { quizType, questionText, optionA, optionB, optionC, optionD, correctOption, rewardCoins } = req.body;
+
+  if (!questionText || !optionA || !optionB || !optionC || !optionD || !correctOption) {
+    return res.status(400).json({ error: 'All fields are required.' });
+  }
+
+  db.run(
+    `INSERT INTO quiz_26_questions (quiz_type, question_text, option_a, option_b, option_c, option_d, correct_option, reward_coins, is_active)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+    [quizType || 'ALL', questionText, optionA, optionB, optionC, optionD, correctOption, rewardCoins || 100],
+    function (err) {
+      if (err) return res.status(500).json({ error: 'Failed to insert Question 26' });
+      res.json({ success: true, questionId: this.lastID });
+    }
+  );
+});
+
+router.delete('/26-questions/:id', (req, res) => {
+  db.run('DELETE FROM quiz_26_questions WHERE id = ?', [req.params.id], (err) => {
+    if (err) return res.status(500).json({ error: 'Failed to delete Question 26' });
+    res.json({ success: true, message: 'Question 26 deleted' });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 7. Standard Questions (1–25) Pool CRUD
 // ---------------------------------------------------------------------------
 router.get('/questions', (req, res) => {
   db.all('SELECT * FROM quiz_questions ORDER BY id DESC', (err, rows) => {
@@ -247,10 +238,6 @@ router.get('/questions', (req, res) => {
 
 router.post('/questions', (req, res) => {
   const { category, questionText, optionA, optionB, optionC, optionD, correctOption, quizType } = req.body;
-
-  if (!questionText || !optionA || !optionB || !optionC || !optionD || !correctOption) {
-    return res.status(400).json({ error: 'All fields are required.' });
-  }
 
   db.run(
     `INSERT INTO quiz_questions (category, question_text, option_a, option_b, option_c, option_d, correct_option, quiz_type, is_active) 
@@ -263,80 +250,11 @@ router.post('/questions', (req, res) => {
   );
 });
 
-router.put('/questions/:id', (req, res) => {
-  const qId = req.params.id;
-  const { category, questionText, optionA, optionB, optionC, optionD, correctOption, quizType, isActive } = req.body;
-
-  db.run(
-    `UPDATE quiz_questions 
-     SET category = COALESCE(?, category),
-         question_text = COALESCE(?, question_text),
-         option_a = COALESCE(?, option_a),
-         option_b = COALESCE(?, option_b),
-         option_c = COALESCE(?, option_c),
-         option_d = COALESCE(?, option_d),
-         correct_option = COALESCE(?, correct_option),
-         quiz_type = COALESCE(?, quiz_type),
-         is_active = COALESCE(?, is_active)
-     WHERE id = ?`,
-    [category, questionText, optionA, optionB, optionC, optionD, correctOption, quizType, isActive, qId],
-    (err) => {
-      if (err) return res.status(500).json({ error: 'Failed to update question' });
-      res.json({ success: true, message: 'Question updated successfully' });
-    }
-  );
-});
-
 router.delete('/questions/:id', (req, res) => {
   db.run('DELETE FROM quiz_questions WHERE id = ?', [req.params.id], (err) => {
     if (err) return res.status(500).json({ error: 'Failed to delete question' });
     res.json({ success: true, message: 'Question deleted' });
   });
-});
-
-// ---------------------------------------------------------------------------
-// 7. Task Management (CRUD)
-// ---------------------------------------------------------------------------
-router.get('/tasks', (req, res) => {
-  db.all('SELECT * FROM quiz_tasks ORDER BY id DESC', (err, rows) => {
-    if (err) return res.status(500).json({ error: 'Failed to fetch tasks' });
-    res.json(rows || []);
-  });
-});
-
-router.post('/tasks', (req, res) => {
-  const { title, description, instructions, quizType, rewardCoins, isActive } = req.body;
-
-  db.run(
-    `INSERT INTO quiz_tasks (title, description, instructions, quiz_type, reward_coins, is_active) 
-     VALUES (?, ?, ?, ?, ?, ?)`,
-    [title, description, instructions, quizType, rewardCoins || 100, isActive ?? 1],
-    function (err) {
-      if (err) return res.status(500).json({ error: 'Failed to create task' });
-      res.json({ success: true, taskId: this.lastID });
-    }
-  );
-});
-
-router.put('/tasks/:id', (req, res) => {
-  const taskId = req.params.id;
-  const { title, description, instructions, quizType, rewardCoins, isActive } = req.body;
-
-  db.run(
-    `UPDATE quiz_tasks 
-     SET title = COALESCE(?, title),
-         description = COALESCE(?, description),
-         instructions = COALESCE(?, instructions),
-         quiz_type = COALESCE(?, quiz_type),
-         reward_coins = COALESCE(?, reward_coins),
-         is_active = COALESCE(?, is_active)
-     WHERE id = ?`,
-    [title, description, instructions, quizType, rewardCoins, isActive, taskId],
-    (err) => {
-      if (err) return res.status(500).json({ error: 'Failed to update task' });
-      res.json({ success: true, message: 'Task updated successfully' });
-    }
-  );
 });
 
 module.exports = router;
