@@ -5,15 +5,13 @@ const router = express.Router();
 const db = require('../database');
 const authenticateToken = require('../middleware/auth');
 
-// Default constants (Overridable via new_wallet_config table)
 const DEFAULT_CYCLE_DAYS = 30;
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
 // ===========================================================================
-// 0. Database Auto-Migration & Schema Setup (Non-destructive)
+// 0. Database Auto-Migration & Schema Setup (Safe & Non-destructive)
 // ===========================================================================
 db.serialize(() => {
-  // New Withdrawals Table
   db.run(`
     CREATE TABLE IF NOT EXISTS new_withdrawals (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -34,7 +32,6 @@ db.serialize(() => {
     )
   `);
 
-  // New Wallet Configuration Table
   db.run(`
     CREATE TABLE IF NOT EXISTS new_wallet_config (
       key TEXT PRIMARY KEY,
@@ -42,9 +39,18 @@ db.serialize(() => {
     )
   `);
 
-  // Add monthly withdrawal tracking columns to users table if absent
-  db.run("ALTER TABLE users ADD COLUMN last_monthly_withdrawal_at TEXT", () => {});
-  db.run("ALTER TABLE users ADD COLUMN monthly_cycle_count INTEGER DEFAULT 0", () => {});
+  // Safely ensure columns exist in users table without crashing
+  db.all("PRAGMA table_info(users)", (err, columns) => {
+    if (!err && columns) {
+      const colNames = columns.map(c => c.name);
+      if (!colNames.includes('last_monthly_withdrawal_at')) {
+        db.run("ALTER TABLE users ADD COLUMN last_monthly_withdrawal_at TEXT", () => {});
+      }
+      if (!colNames.includes('monthly_cycle_count')) {
+        db.run("ALTER TABLE users ADD COLUMN monthly_cycle_count INTEGER DEFAULT 0", () => {});
+      }
+    }
+  });
 
   // Seed default configuration
   const defaultConfigs = [
@@ -53,7 +59,7 @@ db.serialize(() => {
     ['whatsapp_number', '+9779800000000'],
     ['whatsapp_default_msg', 'Hello Arena Games Support, I have a question regarding my monthly redemption.'],
     ['redemption_explanation_title', 'Why does redemption take 1 month?'],
-    ['redemption_explanation_body', 'We earn revenue through in-app advertisements and sponsor partner networks. These advertising partners pay out on 30 to 60-day NET billing cycles. We share 50% of our real earned revenue with players. Monthly cycles ensure Arena Games remains 100% sustainable and financially secure!'],
+    ['redemption_explanation_body', 'We earn revenue through in-app advertisements and sponsor partner networks. These advertising partners pay out on 30-day NET billing cycles. We share 50% of our real earned revenue with players. Monthly cycles ensure Arena Games remains 100% sustainable and financially secure!'],
     ['payment_methods', JSON.stringify([
       { id: 'eSewa', name: 'eSewa Mobile Wallet', icon: '🟢', min_coins: 100000, currency: 'NPR', label: 'eSewa ID (Mobile Number)', hint: '98XXXXXXXX', enabled: true },
       { id: 'Khalti', name: 'Khalti Digital Wallet', icon: '🟣', min_coins: 100000, currency: 'NPR', label: 'Khalti ID (Mobile Number)', hint: '98XXXXXXXX', enabled: true }
@@ -75,7 +81,6 @@ db.serialize(() => {
   });
 });
 
-// Helper: Parse SQLite CURRENT_TIMESTAMP UTC
 function parseUtc(val) {
   if (!val) return null;
   const s = String(val).trim();
@@ -87,18 +92,6 @@ function parseUtc(val) {
   return isNaN(d.getTime()) ? null : d;
 }
 
-// Helper: Read Config Value
-function getConfig(key, defaultVal, cb) {
-  db.get("SELECT value FROM new_wallet_config WHERE key = ?", [key], (err, row) => {
-    if (err || !row) return cb(defaultVal);
-    try {
-      cb(JSON.parse(row.value));
-    } catch (_) {
-      cb(row.value);
-    }
-  });
-}
-
 // ===========================================================================
 // 1. User Wallet Details, Monthly Cycle Status & Eligibility
 // ===========================================================================
@@ -107,18 +100,20 @@ router.get('/status', authenticateToken, (req, res) => {
 
   db.get(
     `SELECT id, username, email, balance, COALESCE(weekly_coins, 0) as weekly_coins, 
-            created_at, last_monthly_withdrawal_at, monthly_cycle_count 
+            created_at, last_monthly_withdrawal_at, COALESCE(monthly_cycle_count, 0) as monthly_cycle_count 
      FROM users WHERE id = ?`,
     [userId],
     (err, user) => {
-      if (err || !user) return res.status(404).json({ error: 'User not found' });
+      if (err) {
+        console.error('[NewWallet /status SQL Error]:', err);
+        return res.status(500).json({ error: 'Database error fetching profile: ' + err.message });
+      }
+      if (!user) return res.status(404).json({ error: 'User profile not found' });
 
-      // Fetch pending monthly withdrawal if any
       db.get(
         `SELECT * FROM new_withdrawals WHERE user_id = ? AND status = 'PENDING' ORDER BY id DESC LIMIT 1`,
         [userId],
         (pErr, pendingTx) => {
-          // Read configuration
           db.all("SELECT key, value FROM new_wallet_config", (cErr, configRows) => {
             const configMap = {};
             (configRows || []).forEach(r => { configMap[r.key] = r.value; });
@@ -129,8 +124,6 @@ router.get('/status', authenticateToken, (req, res) => {
 
             const joinDate = parseUtc(user.created_at) || new Date();
             const lastWithdrawal = parseUtc(user.last_monthly_withdrawal_at);
-
-            // Calculate base date for current 30-day cycle
             const cycleBaseDate = lastWithdrawal ? lastWithdrawal : joinDate;
             const cycleBaseTime = cycleBaseDate.getTime();
             const nextEligibleTime = cycleBaseTime + cycleMs;
@@ -139,8 +132,7 @@ router.get('/status', authenticateToken, (req, res) => {
             const daysRemaining = Math.ceil(msRemaining / ONE_DAY_MS);
             const daysPassedInCycle = Math.min(cycleDays, Math.floor((now - cycleBaseTime) / ONE_DAY_MS));
 
-            // Old user handling: If registered > 30 days ago and no withdrawal, grant slot
-            let isCycleCompleted = now >= nextEligibleTime;
+            const isCycleCompleted = now >= nextEligibleTime;
             let canRedeem = isCycleCompleted && !pendingTx;
             let lockReason = null;
 
@@ -160,10 +152,10 @@ router.get('/status', authenticateToken, (req, res) => {
             try { paymentMethods = JSON.parse(configMap['payment_methods'] || '[]'); } catch (_) {}
             try { promotions = JSON.parse(configMap['promotional_offers'] || '[]'); } catch (_) {}
 
-            // Calculate available monthly card credits based on balance
             const userBalance = user.balance || 0;
             const baseCardCost = (tiers.length > 0 && tiers[0].coins) ? tiers[0].coins : 100000;
             const earnedCardCredits = Math.floor(userBalance / baseCardCost);
+            const progressRatio = Math.min(Math.max(daysPassedInCycle / cycleDays, 0.0), 1.0);
 
             res.json({
               success: true,
@@ -172,7 +164,7 @@ router.get('/status', authenticateToken, (req, res) => {
               cycle_days_total: cycleDays,
               days_passed_in_cycle: daysPassedInCycle,
               days_remaining: daysRemaining,
-              cycle_progress: (daysPassedInCycle / cycleDays).clamp01(),
+              cycle_progress: progressRatio,
               next_eligible_date: new Date(nextEligibleTime).toISOString(),
               can_redeem: canRedeem,
               lock_reason: lockReason,
@@ -196,11 +188,6 @@ router.get('/status', authenticateToken, (req, res) => {
     }
   );
 });
-
-// Helper for numeric clamp
-Number.prototype.clamp01 = function() {
-  return Math.min(Math.max(this, 0), 1);
-};
 
 // ===========================================================================
 // 2. Submit Monthly Redemption Request
@@ -231,7 +218,7 @@ router.post('/redeem', authenticateToken, (req, res) => {
     }
 
     db.get(
-      "SELECT id, balance, created_at, last_monthly_withdrawal_at, monthly_cycle_count FROM users WHERE id = ?",
+      "SELECT id, balance, created_at, last_monthly_withdrawal_at, COALESCE(monthly_cycle_count, 0) as monthly_cycle_count FROM users WHERE id = ?",
       [userId],
       (uErr, user) => {
         if (uErr || !user) return res.status(404).json({ error: 'User account not found.' });
@@ -258,7 +245,6 @@ router.post('/redeem', authenticateToken, (req, res) => {
           });
         }
 
-        // Prevent concurrent pending withdrawals
         db.get(
           "SELECT id FROM new_withdrawals WHERE user_id = ? AND status = 'PENDING'",
           [userId],
@@ -271,7 +257,6 @@ router.post('/redeem', authenticateToken, (req, res) => {
 
             const nextCycleNum = (user.monthly_cycle_count || 0) + 1;
 
-            // Insert into new_withdrawals
             db.run(
               `INSERT INTO new_withdrawals (
                 user_id, payment_method, account_info, tier_id, coin_amount, 
@@ -295,7 +280,6 @@ router.post('/redeem', authenticateToken, (req, res) => {
 
                 const newWithdrawalId = this.lastID;
 
-                // Create audit record in existing transactions table for universal audit trail
                 db.run(
                   `INSERT INTO transactions (user_id, type, amount, reference_id) 
                    VALUES (?, 'MONTHLY_REDEEM_PENDING', 0, ?)`,
@@ -319,7 +303,7 @@ router.post('/redeem', authenticateToken, (req, res) => {
 });
 
 // ===========================================================================
-// 3. User Redemption History (Separated from old ledger)
+// 3. User Redemption History
 // ===========================================================================
 router.get('/history', authenticateToken, (req, res) => {
   db.all(
@@ -333,19 +317,15 @@ router.get('/history', authenticateToken, (req, res) => {
 });
 
 // ===========================================================================
-// 4. ADMIN APIs (Secured for standalone admin panel)
+// 4. ADMIN APIs
 // ===========================================================================
 
-// Admin Stats: Users breakdown, monthly metrics, pending review
+// Admin Stats
 router.get('/admin/overview', (req, res) => {
-  const todayStr = new Date().toISOString().split('T')[0];
-  const sevenDaysAgo = new Date(Date.now() - 7 * ONE_DAY_MS).toISOString();
-  const thirtyDaysAgo = new Date(Date.now() - 30 * ONE_DAY_MS).toISOString();
-
   db.serialize(() => {
     db.get("SELECT COUNT(*) as total_users FROM users", (e1, r1) => {
-      db.get("SELECT COUNT(*) as new_users_7d FROM users WHERE created_at >= ?", [sevenDaysAgo], (e2, r2) => {
-        db.get("SELECT COUNT(*) as old_users_30d FROM users WHERE created_at < ?", [thirtyDaysAgo], (e3, r3) => {
+      db.get("SELECT COUNT(*) as new_users_7d FROM users WHERE datetime(created_at) >= datetime('now', '-7 days')", (e2, r2) => {
+        db.get("SELECT COUNT(*) as old_users_30d FROM users WHERE datetime(created_at) <= datetime('now', '-30 days')", (e3, r3) => {
           db.get("SELECT COUNT(*) as pending_count, COALESCE(SUM(payout_amount), 0) as pending_payout FROM new_withdrawals WHERE status = 'PENDING'", (e4, r4) => {
             db.get("SELECT COUNT(*) as approved_count, COALESCE(SUM(payout_amount), 0) as approved_payout FROM new_withdrawals WHERE status = 'APPROVED'", (e5, r5) => {
               res.json({
@@ -365,7 +345,7 @@ router.get('/admin/overview', (req, res) => {
   });
 });
 
-// Admin: Query Users with Monthly Eligibility Tracking
+// Admin: Query Users
 router.get('/admin/users', (req, res) => {
   const query = (req.query.q || '').trim();
   let sql = `
@@ -384,18 +364,21 @@ router.get('/admin/users', (req, res) => {
   sql += ` ORDER BY u.id DESC LIMIT 100`;
 
   db.all(sql, params, (err, users) => {
-    if (err) return res.status(500).json({ error: err.message });
+    if (err) {
+      console.error('[Admin Users Error]:', err);
+      return res.status(500).json({ error: err.message });
+    }
     res.json(users || []);
   });
 });
 
-// Admin: View Redemptions (Filtered by PENDING, APPROVED, REJECTED)
+// Admin: View Redemptions (Uses safe LEFT JOIN)
 router.get('/admin/redemptions', (req, res) => {
   const status = req.query.status || 'ALL';
   let sql = `
-    SELECT w.*, u.username, u.email, u.balance as user_current_balance
+    SELECT w.*, COALESCE(u.username, 'User #' || w.user_id) as username, u.email, u.balance as user_current_balance
     FROM new_withdrawals w
-    JOIN users u ON w.user_id = u.id
+    LEFT JOIN users u ON w.user_id = u.id
   `;
   const params = [];
 
@@ -407,7 +390,10 @@ router.get('/admin/redemptions', (req, res) => {
   sql += ` ORDER BY w.id DESC LIMIT 200`;
 
   db.all(sql, params, (err, rows) => {
-    if (err) return res.status(500).json({ error: err.message });
+    if (err) {
+      console.error('[Admin Redemptions Error]:', err);
+      return res.status(500).json({ error: err.message });
+    }
     res.json(rows || []);
   });
 });
@@ -436,7 +422,6 @@ router.post('/admin/approve', (req, res) => {
       db.serialize(() => {
         db.run('BEGIN TRANSACTION');
 
-        // 1. Deduct coins from user balance & record cycle
         db.run(
           `UPDATE users 
            SET balance = balance - ?, 
@@ -446,7 +431,6 @@ router.post('/admin/approve', (req, res) => {
           [withdrawal.coin_amount, nowIso, withdrawal.user_id]
         );
 
-        // 2. Mark withdrawal approved
         db.run(
           `UPDATE new_withdrawals 
            SET status = 'APPROVED', processed_at = ?, processed_by = ? 
@@ -454,7 +438,6 @@ router.post('/admin/approve', (req, res) => {
           [nowIso, admin_note || 'Admin Master', withdrawal_id]
         );
 
-        // 3. Log to main transactions table
         db.run(
           `INSERT INTO transactions (user_id, type, amount, reference_id) 
            VALUES (?, 'MONTHLY_REDEEM_APPROVED', ?, ?)`,
@@ -473,7 +456,7 @@ router.post('/admin/approve', (req, res) => {
   });
 });
 
-// Admin: Reject Monthly Withdrawal (Coins are not deducted)
+// Admin: Reject Monthly Withdrawal
 router.post('/admin/reject', (req, res) => {
   const { withdrawal_id, reason } = req.body;
   if (!withdrawal_id || !reason) {
@@ -496,7 +479,6 @@ router.post('/admin/reject', (req, res) => {
         (updateErr) => {
           if (updateErr) return res.status(500).json({ error: updateErr.message });
 
-          // Audit log in transactions table
           db.run(
             `INSERT INTO transactions (user_id, type, amount, reference_id) 
              VALUES (?, 'MONTHLY_REDEEM_REJECTED', 0, ?)`,
@@ -510,7 +492,7 @@ router.post('/admin/reject', (req, res) => {
   });
 });
 
-// Admin: Get All System Configurations
+// Admin: Get Configurations
 router.get('/admin/config', (req, res) => {
   db.all("SELECT key, value FROM new_wallet_config", (err, rows) => {
     if (err) return res.status(500).json({ error: err.message });
@@ -526,7 +508,7 @@ router.get('/admin/config', (req, res) => {
   });
 });
 
-// Admin: Update System Configurations
+// Admin: Update Configurations
 router.post('/admin/config', (req, res) => {
   const { key, value } = req.body;
   if (!key || value === undefined) {
