@@ -578,12 +578,11 @@ db.serialize(() => {
   db.run(`INSERT OR IGNORE INTO games (id, name, max_daily_reward, reward_multiplier, is_enabled) VALUES ('tictactoe', 'Tic Tac Toe (Multiplayer)', 50000, 1.0, 1)`, () => {});
   db.run(`INSERT OR IGNORE INTO games (id, name, max_daily_reward, reward_multiplier, is_enabled) VALUES ('rps', 'Rock Paper Scissors (Multiplayer)', 50000, 1.0, 1)`, () => {});
   db.run(`INSERT OR IGNORE INTO games (id, name, max_daily_reward, reward_multiplier, is_enabled) VALUES ('head_tail', 'Head or Tails (Multiplayer)', 50000, 1.0, 1)`, () => {});
+  db.run(`INSERT OR IGNORE INTO games (id, name, max_daily_reward, reward_multiplier, is_enabled) VALUES ('quiz_earn', 'Quiz & Earn', 100000, 1.0, 1)`, () => {});
 
   // ==========================================
   // 12. MULTIPLAYER MINI-GAMES TABLES
   // ==========================================
-
-  // Game Specific Settings (Entry fees, rewards, timers)
   db.run(`
     CREATE TABLE IF NOT EXISTS multiplayer_game_configs (
       game_id TEXT PRIMARY KEY,
@@ -604,7 +603,6 @@ db.serialize(() => {
   db.run(`INSERT OR IGNORE INTO multiplayer_game_configs (game_id, name, entry_fee, winner_reward, turn_timer, bot_difficulty, is_enabled)
     VALUES ('head_tail', 'Coin Head or Tails', 100, 200, 10, 'HARD', 1)`, () => {});
 
-  // Bots Profile Registry
   db.run(`
     CREATE TABLE IF NOT EXISTS multiplayer_bots (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -633,7 +631,6 @@ db.serialize(() => {
     });
   });
 
-  // Matchmaking Queue
   db.run(`
     CREATE TABLE IF NOT EXISTS multiplayer_queue (
       id TEXT PRIMARY KEY,
@@ -648,7 +645,6 @@ db.serialize(() => {
   `, () => {});
   db.run(`CREATE INDEX IF NOT EXISTS idx_mp_queue_lookup ON multiplayer_queue(game_id, status, created_at);`, () => {});
 
-  // Multiplayer Matches Active & Historical Records
   db.run(`
     CREATE TABLE IF NOT EXISTS multiplayer_matches (
       id TEXT PRIMARY KEY,
@@ -676,7 +672,6 @@ db.serialize(() => {
   db.run(`CREATE INDEX IF NOT EXISTS idx_mp_matches_p1_p2 ON multiplayer_matches(player1_id, player2_id);`, () => {});
   db.run(`CREATE INDEX IF NOT EXISTS idx_mp_matches_status ON multiplayer_matches(status);`, () => {});
 
-  // Bot Consecutive Limits & 10-Minute Cooldowns
   db.run(`
     CREATE TABLE IF NOT EXISTS multiplayer_cooldowns (
       user_id INTEGER PRIMARY KEY,
@@ -687,7 +682,6 @@ db.serialize(() => {
     )
   `, () => {});
 
-  // Aggregated Player Stats for Multiplayer
   db.run(`
     CREATE TABLE IF NOT EXISTS multiplayer_user_stats (
       user_id INTEGER NOT NULL,
@@ -706,7 +700,6 @@ db.serialize(() => {
     )
   `, () => {});
 
-  // Target User Monitoring
   db.run(`
     CREATE TABLE IF NOT EXISTS multiplayer_target_users (
       user_id INTEGER PRIMARY KEY,
@@ -716,7 +709,6 @@ db.serialize(() => {
     )
   `, () => {});
 
-  // Match Moves & Action History Audit Log
   db.run(`
     CREATE TABLE IF NOT EXISTS multiplayer_match_events (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -729,6 +721,166 @@ db.serialize(() => {
       FOREIGN KEY(match_id) REFERENCES multiplayer_matches(id) ON DELETE CASCADE
     )
   `, () => {});
+
+  // ==========================================
+  // 13. QUIZ & EARN SYSTEM TABLES & SCHEMAS
+  // ==========================================
+  db.run(`
+    CREATE TABLE IF NOT EXISTS quiz_questions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      category TEXT NOT NULL DEFAULT 'MATH',
+      question_text TEXT NOT NULL,
+      option_a TEXT NOT NULL,
+      option_b TEXT NOT NULL,
+      option_c TEXT NOT NULL,
+      option_d TEXT NOT NULL,
+      correct_option TEXT NOT NULL CHECK(correct_option IN ('A', 'B', 'C', 'D')),
+      quiz_type TEXT NOT NULL DEFAULT 'ALL' CHECK(quiz_type IN ('ALL', 'TYPE_A', 'TYPE_B')),
+      is_active INTEGER DEFAULT 1,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+  `, () => {});
+
+  db.run(`
+    CREATE TABLE IF NOT EXISTS quiz_tasks (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL,
+      instructions TEXT NOT NULL,
+      quiz_type TEXT NOT NULL CHECK(quiz_type IN ('TYPE_A', 'TYPE_B')),
+      reward_coins INTEGER NOT NULL,
+      is_active INTEGER DEFAULT 1,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+  `, () => {});
+
+  db.run(`
+    CREATE TABLE IF NOT EXISTS quiz_sessions (
+      id TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL,
+      quiz_type TEXT NOT NULL CHECK(quiz_type IN ('TYPE_A', 'TYPE_B')),
+      session_date TEXT NOT NULL,
+      current_question_index INTEGER DEFAULT 1,
+      questions_list TEXT NOT NULL,
+      status TEXT CHECK(status IN ('IN_PROGRESS', 'QUESTIONS_COMPLETED', 'TASK_SUBMITTED', 'COMPLETED', 'CANCELLED')) DEFAULT 'IN_PROGRESS',
+      task_submission_id INTEGER DEFAULT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      completed_at DATETIME DEFAULT NULL,
+      FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+    )
+  `, () => {});
+  db.run(`CREATE INDEX IF NOT EXISTS idx_quiz_sessions_user_type ON quiz_sessions(user_id, quiz_type, status);`, () => {});
+  db.run(`CREATE INDEX IF NOT EXISTS idx_quiz_sessions_daily ON quiz_sessions(user_id, quiz_type, session_date);`, () => {});
+
+  db.run(`
+    CREATE TABLE IF NOT EXISTS quiz_answers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      session_id TEXT NOT NULL,
+      user_id INTEGER NOT NULL,
+      question_index INTEGER NOT NULL,
+      question_id INTEGER NOT NULL,
+      selected_option TEXT NOT NULL,
+      is_correct INTEGER NOT NULL,
+      coins_awarded INTEGER NOT NULL DEFAULT 0,
+      ad_watched INTEGER DEFAULT 0,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY(session_id) REFERENCES quiz_sessions(id) ON DELETE CASCADE,
+      FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+    )
+  `, () => {});
+  db.run(`CREATE UNIQUE INDEX IF NOT EXISTS idx_quiz_ans_session_q ON quiz_answers(session_id, question_index);`, () => {});
+
+  db.run(`
+    CREATE TABLE IF NOT EXISTS quiz_task_submissions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      session_id TEXT NOT NULL UNIQUE,
+      user_id INTEGER NOT NULL,
+      quiz_type TEXT NOT NULL CHECK(quiz_type IN ('TYPE_A', 'TYPE_B')),
+      task_id INTEGER NOT NULL,
+      screenshot_url TEXT NOT NULL,
+      assigned_admin TEXT NOT NULL CHECK(assigned_admin IN ('Ruby', 'Subash', 'Sabeen')),
+      status TEXT CHECK(status IN ('WAITING', 'CREDITED', 'APPROVED', 'REJECTED')) DEFAULT 'WAITING',
+      reward_coins INTEGER NOT NULL,
+      is_reward_credited INTEGER DEFAULT 0,
+      credited_at DATETIME DEFAULT NULL,
+      timer_expires_at DATETIME NOT NULL,
+      reviewed_by TEXT DEFAULT NULL,
+      reviewed_at DATETIME DEFAULT NULL,
+      rejection_reason TEXT DEFAULT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY(session_id) REFERENCES quiz_sessions(id) ON DELETE CASCADE,
+      FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+    )
+  `, () => {});
+  db.run(`CREATE INDEX IF NOT EXISTS idx_quiz_sub_status ON quiz_task_submissions(status, timer_expires_at);`, () => {});
+  db.run(`CREATE INDEX IF NOT EXISTS idx_quiz_sub_admin ON quiz_task_submissions(assigned_admin, status);`, () => {});
+
+  db.run(`
+    CREATE TABLE IF NOT EXISTS quiz_admin_rotation (
+      id INTEGER PRIMARY KEY,
+      last_index INTEGER NOT NULL DEFAULT 0
+    )
+  `, () => {
+    db.run(`INSERT OR IGNORE INTO quiz_admin_rotation (id, last_index) VALUES (1, 0)`);
+  });
+
+  // Seed default Quiz Tasks (Type A: 100 Coins, Type B: 50 Coins)
+  db.get('SELECT COUNT(*) as count FROM quiz_tasks', (err, row) => {
+    if (row && row.count === 0) {
+      db.run(`
+        INSERT INTO quiz_tasks (title, description, instructions, quiz_type, reward_coins, is_active)
+        VALUES 
+        ('Subscribe & Like Arena Games Channel', 'Complete Type A Quiz 26 final proof.', 'Subscribe to our official YouTube channel, like the latest video, take a screenshot showing subscribed button, and upload here.', 'TYPE_A', 100, 1),
+        ('Join Official Arena Telegram Community', 'Complete Type B Quiz 26 final proof.', 'Join our official Telegram community, take a screenshot inside the channel, and upload your proof here.', 'TYPE_B', 50, 1)
+      `);
+    }
+  });
+
+  // Seed initial beginner questions (Math, Matching, General Knowledge)
+  db.get('SELECT COUNT(*) as count FROM quiz_questions', (err, row) => {
+    if (row && row.count === 0) {
+      const defaultQuestions = [
+        ['MATH', '2 + 2 = ?', '3', '4', '5', '6', 'B'],
+        ['MATH', '5 + 3 = ?', '8', '7', '9', '6', 'A'],
+        ['MATH', '10 - 4 = ?', '5', '7', '6', '8', 'C'],
+        ['MATH', '7 + 6 = ?', '12', '13', '14', '15', 'B'],
+        ['MATH', '9 - 5 = ?', '3', '4', '5', '6', 'B'],
+        ['MATH', '3 * 3 = ?', '6', '8', '9', '12', 'C'],
+        ['MATH', '12 / 2 = ?', '6', '5', '4', '7', 'A'],
+        ['MATH', '15 + 5 = ?', '19', '20', '21', '22', 'B'],
+        ['MATH', '20 - 8 = ?', '11', '12', '13', '14', 'B'],
+        ['MATH', '4 * 2 = ?', '6', '8', '10', '12', 'B'],
+        ['MATH', '6 + 7 = ?', '13', '14', '15', '12', 'A'],
+        ['MATH', '18 - 9 = ?', '8', '9', '10', '7', 'B'],
+        ['MATCH', 'Find exact match for number: 5832', '5823', '5832', '5382', '5833', 'B'],
+        ['MATCH', 'Find exact match for number: 9041', '9041', '9401', '9014', '9044', 'A'],
+        ['MATCH', 'Find exact match for number: 2718', '2178', '2781', '2718', '2719', 'C'],
+        ['MATCH', 'Find exact match for number: 6490', '6409', '6490', '6940', '6499', 'B'],
+        ['MATCH', 'Find exact match for number: 1357', '1357', '1537', '1375', '1355', 'A'],
+        ['MATCH', 'Find exact match for number: 8821', '8281', '8812', '8821', '8822', 'C'],
+        ['MATCH', 'Find exact match for number: 4567', '4576', '4567', '4657', '4566', 'B'],
+        ['MATCH', 'Find exact match for number: 7703', '7703', '7073', '7730', '7704', 'A'],
+        ['GK', 'Which animal says "Meow"?', 'Dog', 'Cat', 'Cow', 'Horse', 'B'],
+        ['GK', 'How many days are in a week?', '5 Days', '6 Days', '7 Days', '8 Days', 'C'],
+        ['GK', 'Which fruit is yellow?', 'Apple', 'Banana', 'Strawberry', 'Grape', 'B'],
+        ['GK', 'What color is the sky on a clear day?', 'Blue', 'Green', 'Red', 'Yellow', 'A'],
+        ['GK', 'How many hours are in a day?', '12', '24', '48', '60', 'B'],
+        ['GK', 'Which animal is known as the King of the Jungle?', 'Elephant', 'Tiger', 'Lion', 'Giraffe', 'C'],
+        ['GK', 'What is the color of milk?', 'Yellow', 'White', 'Blue', 'Pink', 'B'],
+        ['GK', 'How many fingers does a human hand typically have?', '4', '5', '6', '10', 'B'],
+        ['GK', 'Which planet do we live on?', 'Mars', 'Earth', 'Jupiter', 'Venus', 'B'],
+        ['GK', 'What do bees make?', 'Milk', 'Honey', 'Juice', 'Water', 'B']
+      ];
+
+      const stmt = db.prepare(
+        `INSERT INTO quiz_questions (category, question_text, option_a, option_b, option_c, option_d, correct_option, quiz_type) 
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'ALL')`
+      );
+      defaultQuestions.forEach((q) => stmt.run(q));
+      stmt.finalize();
+    }
+  });
 
   // Safe General Performance Indexes
   db.run(`CREATE INDEX IF NOT EXISTS idx_users_referral ON users(referral_code);`, () => {});
