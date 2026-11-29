@@ -882,6 +882,39 @@ db.serialize(() => {
     }
   });
 
+  // ==========================================
+  // 14. TIMEWALL OFFERWALL TABLES & CONFIG
+  // ==========================================
+  db.run(`
+    CREATE TABLE IF NOT EXISTS timewall_transactions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      txid TEXT UNIQUE NOT NULL,
+      user_id INTEGER NOT NULL,
+      type TEXT NOT NULL,
+      coins INTEGER NOT NULL,
+      revenue REAL DEFAULT 0.0,
+      offer_name TEXT DEFAULT '',
+      offer_detail TEXT DEFAULT '',
+      withdraw_id TEXT DEFAULT '',
+      reason TEXT DEFAULT '',
+      user_ip TEXT DEFAULT '',
+      raw_query TEXT DEFAULT '',
+      status TEXT DEFAULT 'COMPLETED',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+    )
+  `, () => {});
+
+  db.run(`CREATE INDEX IF NOT EXISTS idx_timewall_txid ON timewall_transactions(txid);`, () => {});
+  db.run(`CREATE INDEX IF NOT EXISTS idx_timewall_user ON timewall_transactions(user_id);`, () => {});
+
+  // Pre-seed TimeWall configuration with your verified Secret Key
+  db.run(`INSERT OR IGNORE INTO app_config (key, value) VALUES ('timewall_oid', '21f38a8af19d2013')`, () => {});
+  db.run(`INSERT OR IGNORE INTO app_config (key, value) VALUES ('timewall_secret_key', '305ce6d7d1ce8999770352b17d4bf15e')`, () => {
+    db.run(`UPDATE app_config SET value = '305ce6d7d1ce8999770352b17d4bf15e' WHERE key = 'timewall_secret_key' AND (value = '' OR value = 'YOUR_SECRET_KEY_HERE')`);
+  });
+  db.run(`INSERT OR IGNORE INTO app_config (key, value) VALUES ('timewall_postback_url', 'https://api.rubylune.com/api/timewall/postback')`, () => {});
+
   // Safe General Performance Indexes
   db.run(`CREATE INDEX IF NOT EXISTS idx_users_referral ON users(referral_code);`, () => {});
   db.run(`CREATE INDEX IF NOT EXISTS idx_transactions_user ON transactions(user_id);`, () => {});
