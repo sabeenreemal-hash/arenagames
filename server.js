@@ -25,7 +25,7 @@ app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-// Serve static assets from public/ (e.g. admin.html, arena.html, spin-wheel, high-low, multiplayer, quiz-admin, new-wallet-admin)
+// Serve static assets from public/ (admin.html, arena.html, offerwall.html, spin-wheel, high-low, multiplayer, quiz-admin)
 app.use(express.static(path.join(__dirname, 'public')));
 
 // Serve uploaded screenshots publicly for verification
@@ -49,8 +49,7 @@ app.use((req, res, next) => {
 // ==========================================
 const authRoutes = require('./routes/auth');
 const adminRoutes = require('./routes/admin');
-const walletRoutes = require('./routes/wallet'); // Existing Wallet System (Untouched)
-const newWalletRoutes = require('./routes/newwallet'); // NEW Monthly Wallet Engine
+const walletRoutes = require('./routes/wallet');
 const gamesRoutes = require('./routes/games');
 const referralRoutes = require('./routes/referral');
 const rewardsRoutes = require('./routes/rewards');
@@ -72,13 +71,15 @@ const quizRoutes = require('./routes/quizRoutes');
 const quizAdminRoutes = require('./routes/quizAdminRoutes');
 const { startQuizAutoCreditor } = require('./services/quizAutoCreditor');
 
+// TimeWall Offerwall Integration & Admin Router
+const timewallRoutes = require('./routes/timewall');
+
 // ==========================================
 // 3. Mount Routes
 // ==========================================
 app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
-app.use('/api/wallet', walletRoutes); // Existing live wallet route
-app.use('/api/newwallet', newWalletRoutes); // NEW 30-Day Monthly Wallet Endpoints
+app.use('/api/wallet', walletRoutes);
 app.use('/api/games', gamesRoutes);
 app.use('/api/referral', referralRoutes);
 app.use('/api/rewards', rewardsRoutes);
@@ -99,16 +100,14 @@ app.use('/api/admin/multiplayer', multiplayerAdminRoutes);
 app.use('/api/quiz', quizRoutes);
 app.use('/api/admin/quiz', quizAdminRoutes);
 
+// TimeWall Offerwall API routes
+app.use('/api/timewall', timewallRoutes);
+
 // ==========================================
 // 4. Base & Health Check Endpoints
 // ==========================================
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'admin.html'));
-});
-
-// Direct entry point for the NEW Monthly Wallet Admin Center
-app.get('/new-wallet-admin', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'new-wallet-admin.html'));
 });
 
 // Direct entry point for Arena Pot Admin Panel
@@ -134,6 +133,11 @@ app.get('/multiplayer', (req, res) => {
 // Direct entry point for Quiz & Earn Admin Portal
 app.get('/quiz-admin', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'quiz-admin', 'index.html'));
+});
+
+// Direct entry point for TimeWall Offerwall Admin Portal
+app.get('/offerwall', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'offerwall.html'));
 });
 
 app.get('/api/health', (req, res) => {
@@ -167,8 +171,6 @@ app.listen(PORT, () => {
 
   console.log(`=========================================`);
   console.log(`🚀 Arena Games Server running on port ${PORT}`);
-  console.log(`💳 Monthly Wallet System Active at /api/newwallet`);
-  console.log(`🏦 Monthly Wallet Admin Center available at /new-wallet-admin`);
   console.log(`🏆 Weekly Leaderboard Scheduler Active`);
   console.log(`🎰 Arena Pot System Active at /api/arena-pot`);
   console.log(`🎡 Spin & Win System Active at /api/spin`);
@@ -179,5 +181,7 @@ app.listen(PORT, () => {
   console.log(`🌐 Multiplayer Admin Portal available at /multiplayer`);
   console.log(`🧠 Quiz & Earn System Active at /api/quiz`);
   console.log(`👑 Quiz Admin Portal available at /quiz-admin`);
+  console.log(`🧱 TimeWall Offerwall Active at /api/timewall`);
+  console.log(`📊 TimeWall Admin Portal available at /offerwall`);
   console.log(`=========================================`);
 });
