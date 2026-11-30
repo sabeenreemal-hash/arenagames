@@ -3,197 +3,108 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Arena Games • Monthly Wallet Center</title>
+  <title>Arena Games • 30-Day Invoice Management</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
   <style>
-    body { background-color: #0b0d14; color: #e1e7ec; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body { background-color: #0b0d14; color: #e1e7ec; font-family: 'Segoe UI', sans-serif; }
     .card { background-color: #121624; border: 1px solid #1f263b; border-radius: 12px; }
-    .card-header { background-color: #171c2e; border-bottom: 1px solid #232c45; font-weight: 700; }
     .stat-badge { font-size: 1.8rem; font-weight: 900; }
     .badge-approved { background-color: rgba(0, 230, 118, 0.18); color: #00e676; border: 1px solid #00e676; }
     .badge-pending { background-color: rgba(255, 193, 7, 0.18); color: #ffc107; border: 1px solid #ffc107; }
     .badge-rejected { background-color: rgba(255, 82, 82, 0.18); color: #ff5252; border: 1px solid #ff5252; }
     .table-dark { --bs-table-bg: #121624; --bs-table-border-color: #1f263b; }
-    .nav-tabs .nav-link { color: #8c9bb0; border: none; font-weight: 600; padding: 12px 20px; }
-    .nav-tabs .nav-link.active { background-color: #1a2035; color: #00e676; border-bottom: 3px solid #00e676; }
     .btn-neon { background-color: #00e676; color: #000; font-weight: 700; }
     .btn-neon:hover { background-color: #00c853; color: #000; }
   </style>
 </head>
 <body class="p-4">
   <div class="container-fluid">
+    <!-- Header -->
     <div class="d-flex justify-content-between align-items-center mb-4 pb-2 border-bottom border-secondary">
       <div>
-        <h2 class="fw-bold mb-0 text-white"><i class="bi bi-wallet2 text-success me-2"></i>Arena Games • Monthly Wallet Center</h2>
-        <small class="text-secondary">Independent 30-Day Cycle, Credit Cards & Dynamic Gateways Management</small>
+        <h2 class="fw-bold mb-0 text-white"><i class="bi bi-receipt-cutoff text-success me-2"></i>Invoice Management Portal</h2>
+        <small class="text-secondary">30-Day Auto-Generated Invoices (1,000 Coins = ₹10)</small>
       </div>
       <div>
         <button class="btn btn-outline-light btn-sm me-2" onclick="loadAll()"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
-        <span class="badge bg-success py-2 px-3" id="system-status-badge">Checking API...</span>
+        <span class="badge bg-success py-2 px-3" id="system-status-badge">System Online</span>
       </div>
     </div>
 
-    <!-- Stat Metric Cards -->
+    <!-- Summary Metrics -->
     <div class="row g-3 mb-4">
-      <div class="col-md-2">
-        <div class="card p-3">
-          <span class="text-secondary small fw-bold">TOTAL REGISTERED</span>
-          <div class="stat-badge text-white" id="stat-total-users">-</div>
-          <small class="text-muted">Universal player base</small>
-        </div>
-      </div>
-      <div class="col-md-2">
-        <div class="card p-3 border-info">
-          <span class="text-info small fw-bold">NEW USERS (7 DAYS)</span>
-          <div class="stat-badge text-info" id="stat-new-users">-</div>
-          <small class="text-muted">In 1st 30-day warm-up</small>
-        </div>
-      </div>
-      <div class="col-md-2">
-        <div class="card p-3 border-warning">
-          <span class="text-warning small fw-bold">OLD USERS (>30 DAYS)</span>
-          <div class="stat-badge text-warning" id="stat-old-users">-</div>
-          <small class="text-muted">Full monthly eligible</small>
-        </div>
-      </div>
       <div class="col-md-3">
         <div class="card p-3 border-warning">
-          <span class="text-warning small fw-bold">PENDING REDEMPTIONS</span>
+          <span class="text-warning small fw-bold">PENDING INVOICES</span>
           <div class="stat-badge text-warning" id="stat-pending-count">-</div>
-          <small class="text-muted" id="stat-pending-payout">₹0 NPR requested</small>
+          <small class="text-muted" id="stat-pending-rupees">₹0.00 to payout</small>
         </div>
       </div>
       <div class="col-md-3">
         <div class="card p-3 border-success">
-          <span class="text-success small fw-bold">COMPLETED PAYOUTS</span>
+          <span class="text-success small fw-bold">APPROVED INVOICES</span>
           <div class="stat-badge text-success" id="stat-approved-count">-</div>
-          <small class="text-muted" id="stat-approved-payout">₹0 NPR total settled</small>
+          <small class="text-muted" id="stat-approved-rupees">₹0.00 settled</small>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="card p-3 border-danger">
+          <span class="text-danger small fw-bold">REJECTED INVOICES</span>
+          <div class="stat-badge text-danger" id="stat-rejected-count">-</div>
+          <small class="text-muted">Declined / invalid</small>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="card p-3">
+          <span class="text-secondary small fw-bold">TOTAL GENERATED</span>
+          <div class="stat-badge text-white" id="stat-total-invoices">-</div>
+          <small class="text-muted">Lifetime invoice history</small>
         </div>
       </div>
     </div>
 
-    <!-- Navigation Tabs -->
-    <ul class="nav nav-tabs mb-4" id="walletTabs">
-      <li class="nav-item">
-        <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-redemptions"><i class="bi bi-inbox-fill me-2"></i>Redemption Requests</button>
-      </li>
-      <li class="nav-item">
-        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-users"><i class="bi bi-people-fill me-2"></i>Users & Monthly Cycles</button>
-      </li>
-      <li class="nav-item">
-        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-config"><i class="bi bi-sliders me-2"></i>Tiers, Gateways & WhatsApp</button>
-      </li>
-    </ul>
-
-    <div class="tab-content">
-      <!-- 1. Redemptions Tab -->
-      <div class="tab-pane fade show active" id="tab-redemptions">
-        <div class="card">
-          <div class="card-header d-flex justify-content-between align-items-center">
-            <span>Redemption Requests Queue</span>
-            <div>
-              <select class="form-select form-select-sm bg-dark text-white border-secondary" id="filterStatus" onchange="loadRedemptions()">
-                <option value="PENDING" selected>Pending Review</option>
-                <option value="APPROVED">Approved</option>
-                <option value="REJECTED">Rejected</option>
-                <option value="ALL">All Records</option>
-              </select>
-            </div>
-          </div>
-          <div class="table-responsive">
-            <table class="table table-dark table-hover mb-0 align-middle">
-              <thead>
-                <tr>
-                  <th>Req #</th>
-                  <th>User</th>
-                  <th>Tier & Payout</th>
-                  <th>Method & Account</th>
-                  <th>Cycle #</th>
-                  <th>Requested Date</th>
-                  <th>Status</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody id="redemption-table-body">
-                <tr><td colspan="8" class="text-center py-4 text-secondary">Loading redemptions...</td></tr>
-              </tbody>
-            </table>
-          </div>
+    <!-- Filter Bar -->
+    <div class="card p-3 mb-4">
+      <div class="row g-2 align-items-center">
+        <div class="col-md-3">
+          <select class="form-select bg-dark text-white border-secondary" id="filterStatus" onchange="loadInvoices()">
+            <option value="ALL">All Invoices</option>
+            <option value="PENDING" selected>Pending Review</option>
+            <option value="APPROVED">Approved Invoices</option>
+            <option value="REJECTED">Rejected Invoices</option>
+          </select>
+        </div>
+        <div class="col-md-6">
+          <input type="text" id="searchInput" class="form-control bg-dark text-white border-secondary" placeholder="Search by Invoice ID, User Name, Account info...">
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+          <button class="btn btn-neon flex-grow-1" onclick="loadInvoices()"><i class="bi bi-search me-1"></i> Search</button>
         </div>
       </div>
+    </div>
 
-      <!-- 2. Users & Cycles Tab -->
-      <div class="tab-pane fade" id="tab-users">
-        <div class="card">
-          <div class="card-header d-flex justify-content-between align-items-center">
-            <span>User Database & 30-Day Eligibility Progress</span>
-            <div class="d-flex" style="width: 320px;">
-              <input type="text" id="userSearchInput" class="form-control form-control-sm bg-dark text-white border-secondary me-2" placeholder="Search ID, email, username...">
-              <button class="btn btn-sm btn-neon" onclick="loadUsers()">Search</button>
-            </div>
-          </div>
-          <div class="table-responsive">
-            <table class="table table-dark table-hover mb-0 align-middle">
-              <thead>
-                <tr>
-                  <th>UID</th>
-                  <th>Player</th>
-                  <th>Coins Balance</th>
-                  <th>Account Registered</th>
-                  <th>Completed Cycles</th>
-                  <th>Last Monthly Payout</th>
-                  <th>Cycle Status</th>
-                </tr>
-              </thead>
-              <tbody id="users-table-body">
-                <tr><td colspan="7" class="text-center py-4 text-secondary">Loading users...</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      <!-- 3. Configurations Tab -->
-      <div class="tab-pane fade" id="tab-config">
-        <div class="row g-4">
-          <div class="col-md-6">
-            <div class="card p-3">
-              <h5 class="fw-bold text-white mb-3"><i class="bi bi-clock-history text-success me-2"></i>Cycle & Rules Configuration</h5>
-              <div class="mb-3">
-                <label class="form-label text-secondary small">Cycle Length (Days)</label>
-                <input type="number" id="cfg-cycle-days" class="form-control bg-dark text-white border-secondary" value="30">
-              </div>
-              <div class="mb-3">
-                <label class="form-label text-secondary small">WhatsApp Official Contact Number</label>
-                <input type="text" id="cfg-whatsapp" class="form-control bg-dark text-white border-secondary" value="+9779800000000">
-              </div>
-              <div class="mb-3">
-                <label class="form-label text-secondary small">Explanation Title</label>
-                <input type="text" id="cfg-expl-title" class="form-control bg-dark text-white border-secondary">
-              </div>
-              <div class="mb-3">
-                <label class="form-label text-secondary small">Explanation Body (50/50 Revenue Sharing)</label>
-                <textarea id="cfg-expl-body" rows="4" class="form-control bg-dark text-white border-secondary"></textarea>
-              </div>
-              <button class="btn btn-neon" onclick="saveBasicConfig()">Save Policy Rules</button>
-            </div>
-          </div>
-
-          <div class="col-md-6">
-            <div class="card p-3">
-              <h5 class="fw-bold text-white mb-3"><i class="bi bi-tags-fill text-success me-2"></i>Redemption Tiers (JSON)</h5>
-              <textarea id="cfg-tiers-json" rows="8" class="form-control bg-dark text-white font-monospace border-secondary mb-3"></textarea>
-              <button class="btn btn-outline-info" onclick="saveConfigJson('redemption_tiers', 'cfg-tiers-json')">Update Tiers</button>
-
-              <hr class="border-secondary my-4">
-
-              <h5 class="fw-bold text-white mb-2"><i class="bi bi-credit-card-2-front-fill text-success me-2"></i>Payout Gateways (JSON)</h5>
-              <textarea id="cfg-gateways-json" rows="6" class="form-control bg-dark text-white font-monospace border-secondary mb-3"></textarea>
-              <button class="btn btn-outline-info" onclick="saveConfigJson('payment_methods', 'cfg-gateways-json')">Update Gateways</button>
-            </div>
-          </div>
-        </div>
+    <!-- Invoices Table -->
+    <div class="card">
+      <div class="table-responsive">
+        <table class="table table-dark table-hover mb-0 align-middle">
+          <thead>
+            <tr>
+              <th>Invoice Code</th>
+              <th>User</th>
+              <th>Payment Method</th>
+              <th>Payment Details</th>
+              <th>Coins Converted</th>
+              <th>Payout Amount</th>
+              <th>Date Generated</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="invoice-table-body">
+            <tr><td colspan="9" class="text-center py-4 text-secondary">Loading invoices...</td></tr>
+          </tbody>
+        </table>
       </div>
     </div>
   </div>
@@ -204,99 +115,84 @@
 
     function loadAll() {
       loadOverview();
-      loadRedemptions();
-      loadUsers();
-      loadConfig();
+      loadInvoices();
     }
 
     async function loadOverview() {
       try {
         const res = await fetch(`${API}/admin/overview`);
-        if (!res.ok) {
-          document.getElementById('system-status-badge').className = 'badge bg-danger py-2 px-3';
-          document.getElementById('system-status-badge').innerText = `API Offline (${res.status})`;
-          return;
-        }
+        if (!res.ok) return;
         const d = await res.json();
-        document.getElementById('system-status-badge').className = 'badge bg-success py-2 px-3';
-        document.getElementById('system-status-badge').innerText = 'System Online';
-
-        document.getElementById('stat-total-users').innerText = Number(d.total_users || 0).toLocaleString();
-        document.getElementById('stat-new-users').innerText = Number(d.new_users_7d || 0).toLocaleString();
-        document.getElementById('stat-old-users').innerText = Number(d.old_users_30d || 0).toLocaleString();
-        document.getElementById('stat-pending-count').innerText = Number(d.pending_count || 0).toLocaleString();
-        document.getElementById('stat-pending-payout').innerText = `₹${(d.pending_payout || 0).toLocaleString()} NPR requested`;
-        document.getElementById('stat-approved-count').innerText = Number(d.approved_count || 0).toLocaleString();
-        document.getElementById('stat-approved-payout').innerText = `₹${(d.approved_payout || 0).toLocaleString()} NPR settled`;
+        document.getElementById('stat-pending-count').innerText = d.pending_count || 0;
+        document.getElementById('stat-pending-rupees').innerText = `₹${(d.pending_rupees || 0).toLocaleString()} to payout`;
+        document.getElementById('stat-approved-count').innerText = d.approved_count || 0;
+        document.getElementById('stat-approved-rupees').innerText = `₹${(d.approved_rupees || 0).toLocaleString()} settled`;
+        document.getElementById('stat-rejected-count').innerText = d.rejected_count || 0;
+        document.getElementById('stat-total-invoices').innerText = d.total_invoices || 0;
       } catch (e) {
-        document.getElementById('system-status-badge').className = 'badge bg-danger py-2 px-3';
-        document.getElementById('system-status-badge').innerText = 'API Connection Error';
+        console.error(e);
       }
     }
 
-    async function loadRedemptions() {
+    async function loadInvoices() {
       const status = document.getElementById('filterStatus').value;
-      const tbody = document.getElementById('redemption-table-body');
-      tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-secondary">Fetching requests...</td></tr>';
+      const q = document.getElementById('searchInput').value.trim();
+      const tbody = document.getElementById('invoice-table-body');
+      tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4 text-secondary">Fetching invoices...</td></tr>';
 
       try {
-        const res = await fetch(`${API}/admin/redemptions?status=${status}`);
+        const res = await fetch(`${API}/admin/invoices?status=${status}&q=${encodeURIComponent(q)}`);
         const rows = await res.json();
 
         if (!res.ok || !Array.isArray(rows)) {
-          tbody.innerHTML = `<tr><td colspan="8" class="text-danger text-center py-4">API Error (${res.status}): ${rows.error || 'Endpoint not responding. Did you restart node server.js?'}</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="9" class="text-danger text-center py-4">Error: ${rows.error || 'Server error'}</td></tr>`;
           return;
         }
 
         if (rows.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-secondary">No redemption requests found.</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4 text-secondary">No invoices found.</td></tr>';
           return;
         }
 
         tbody.innerHTML = rows.map(r => {
           const isPending = r.status === 'PENDING';
           const badgeClass = r.status === 'APPROVED' ? 'badge-approved' : (r.status === 'REJECTED' ? 'badge-rejected' : 'badge-pending');
-          
+          const methodIcon = r.payment_method === 'GOOGLE_PLAY' ? '🎁 Google Play' : (r.payment_method === 'PAYPAL' ? '🅿️ PayPal' : '🟢 eSewa');
+
           return `
             <tr>
-              <td><strong>#${r.id}</strong></td>
+              <td><code>${r.invoice_code}</code></td>
               <td>
-                <div class="fw-bold">${r.username || 'User'}</div>
-                <small class="text-secondary">${r.email || 'UID: ' + r.user_id}</small>
+                <div class="fw-bold">${r.user_name || 'Player'}</div>
+                <small class="text-secondary">UID: #${r.user_id}</small>
               </td>
-              <td>
-                <span class="text-warning fw-bold">${(r.coin_amount || 0).toLocaleString()} 🪙</span><br>
-                <span class="text-success fw-bold">₹${r.payout_amount} ${r.currency}</span>
-                ${r.bonus_note ? `<br><small class="text-info">${r.bonus_note}</small>` : ''}
-              </td>
-              <td>
-                <span class="badge bg-secondary">${r.payment_method}</span><br>
-                <code>${r.account_info}</code>
-              </td>
-              <td>Month #${r.cycle_number || 1}</td>
-              <td><small class="text-secondary">${r.created_at}</small></td>
+              <td><span class="badge bg-secondary">${methodIcon}</span></td>
+              <td><code>${r.payment_details}</code></td>
+              <td><strong class="text-warning">${(r.coin_amount || 0).toLocaleString()} 🪙</strong></td>
+              <td><strong class="text-success fs-6">₹${(r.rupee_amount || 0).toLocaleString()}</strong></td>
+              <td><small class="text-secondary">${r.created_at ? r.created_at.slice(0, 16) : 'N/A'}</small></td>
               <td><span class="badge ${badgeClass}">${r.status}</span></td>
               <td>
                 ${isPending ? `
-                  <button class="btn btn-sm btn-success me-1" onclick="approveTx(${r.id})"><i class="bi bi-check-lg"></i></button>
-                  <button class="btn btn-sm btn-danger" onclick="rejectTx(${r.id})"><i class="bi bi-x-lg"></i></button>
-                ` : `<small class="text-secondary">${r.rejection_reason || 'Processed'}</small>`}
+                  <button class="btn btn-sm btn-success me-1" title="Approve Invoice" onclick="approveInvoice(${r.id}, '${r.invoice_code}')"><i class="bi bi-check-lg"></i></button>
+                  <button class="btn btn-sm btn-danger" title="Reject Invoice" onclick="rejectInvoice(${r.id}, '${r.invoice_code}')"><i class="bi bi-x-lg"></i></button>
+                ` : `<small class="text-muted">${r.rejection_reason ? 'Reason: ' + r.rejection_reason : (r.processed_at ? 'Processed: ' + r.processed_at.slice(0, 10) : 'Closed')}</small>`}
               </td>
             </tr>
           `;
         }).join('');
       } catch (e) {
-        tbody.innerHTML = `<tr><td colspan="8" class="text-danger text-center">Failed to load: ${e.message}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9" class="text-danger text-center py-4">Failed to load: ${e.message}</td></tr>`;
       }
     }
 
-    async function approveTx(id) {
-      if (!confirm(`Approve monthly redemption #${id}? User coins will be deducted immediately.`)) return;
+    async function approveInvoice(id, code) {
+      if (!confirm(`Are you sure you want to approve Invoice ${code}?`)) return;
       try {
-        const res = await fetch(`${API}/admin/approve`, {
+        const res = await fetch(`${API}/admin/invoices/${id}/approve`, {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({ withdrawal_id: id })
+          body: JSON.stringify({ admin_name: 'Master Admin' })
         });
         const d = await res.json();
         if (d.success) {
@@ -308,15 +204,15 @@
       } catch (e) { alert(e.message); }
     }
 
-    async function rejectTx(id) {
-      const reason = prompt('Please enter rejection reason for user:');
+    async function rejectInvoice(id, code) {
+      const reason = prompt(`Enter rejection reason for Invoice ${code}:`);
       if (!reason) return;
 
       try {
-        const res = await fetch(`${API}/admin/reject`, {
+        const res = await fetch(`${API}/admin/invoices/${id}/reject`, {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({ withdrawal_id: id, reason })
+          body: JSON.stringify({ reason, admin_name: 'Master Admin' })
         });
         const d = await res.json();
         if (d.success) {
@@ -326,99 +222,6 @@
           alert('Error: ' + d.error);
         }
       } catch (e) { alert(e.message); }
-    }
-
-    async function loadUsers() {
-      const q = document.getElementById('userSearchInput').value.trim();
-      const tbody = document.getElementById('users-table-body');
-      tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-secondary">Searching players...</td></tr>';
-
-      try {
-        const res = await fetch(`${API}/admin/users?q=${encodeURIComponent(q)}`);
-        const users = await res.json();
-
-        if (!res.ok || !Array.isArray(users)) {
-          tbody.innerHTML = `<tr><td colspan="7" class="text-danger text-center">API Error: ${users.error || res.statusText}</td></tr>`;
-          return;
-        }
-
-        if (users.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-secondary">No users found.</td></tr>';
-          return;
-        }
-
-        tbody.innerHTML = users.map(u => {
-          const registered = new Date(u.created_at);
-          const now = new Date();
-          const daysOld = Math.floor((now - registered) / (1000 * 60 * 60 * 24));
-          const isEligible = daysOld >= 30;
-
-          return `
-            <tr>
-              <td><strong>#${u.id}</strong></td>
-              <td>
-                <div class="fw-bold text-white">${u.username}</div>
-                <small class="text-secondary">${u.email}</small>
-              </td>
-              <td><span class="text-warning fw-bold">${(u.balance || 0).toLocaleString()} 🪙</span></td>
-              <td>
-                <small>${u.created_at ? u.created_at.substring(0, 10) : 'N/A'}</small><br>
-                <span class="badge ${isEligible ? 'bg-success' : 'bg-secondary'}">${daysOld} Days Old</span>
-              </td>
-              <td>${u.monthly_cycle_count || 0}</td>
-              <td><small class="text-secondary">${u.last_monthly_withdrawal_at ? u.last_monthly_withdrawal_at.substring(0, 10) : 'None'}</small></td>
-              <td>
-                ${u.has_pending ? '<span class="badge bg-warning text-dark">Pending In Queue</span>' : (isEligible ? '<span class="badge bg-success">Eligible for Slot</span>' : '<span class="badge bg-info text-dark">Cycle In Progress</span>')}
-              </td>
-            </tr>
-          `;
-        }).join('');
-      } catch (e) {
-        tbody.innerHTML = `<tr><td colspan="7" class="text-danger text-center">Failed: ${e.message}</td></tr>`;
-      }
-    }
-
-    async function loadConfig() {
-      try {
-        const res = await fetch(`${API}/admin/config`);
-        if (!res.ok) return;
-        const cfg = await res.json();
-        document.getElementById('cfg-cycle-days').value = cfg.cycle_days || 30;
-        document.getElementById('cfg-whatsapp').value = cfg.whatsapp_number || '';
-        document.getElementById('cfg-expl-title').value = cfg.redemption_explanation_title || '';
-        document.getElementById('cfg-expl-body').value = cfg.redemption_explanation_body || '';
-        document.getElementById('cfg-tiers-json').value = JSON.stringify(cfg.redemption_tiers || [], null, 2);
-        document.getElementById('cfg-gateways-json').value = JSON.stringify(cfg.payment_methods || [], null, 2);
-      } catch (e) { console.error(e); }
-    }
-
-    async function saveBasicConfig() {
-      const cycle = document.getElementById('cfg-cycle-days').value;
-      const wa = document.getElementById('cfg-whatsapp').value;
-      const title = document.getElementById('cfg-expl-title').value;
-      const body = document.getElementById('cfg-expl-body').value;
-
-      await fetch(`${API}/admin/config`, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ key: 'cycle_days', value: cycle }) });
-      await fetch(`${API}/admin/config`, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ key: 'whatsapp_number', value: wa }) });
-      await fetch(`${API}/admin/config`, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ key: 'redemption_explanation_title', value: title }) });
-      await fetch(`${API}/admin/config`, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ key: 'redemption_explanation_body', value: body }) });
-      alert('Policy settings updated successfully!');
-      loadAll();
-    }
-
-    async function saveConfigJson(key, elemId) {
-      try {
-        const val = JSON.parse(document.getElementById(elemId).value);
-        const res = await fetch(`${API}/admin/config`, {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({ key, value: val })
-        });
-        const d = await res.json();
-        alert(d.message || 'Saved');
-      } catch (e) {
-        alert('Invalid JSON syntax: ' + e.message);
-      }
     }
 
     window.onload = loadAll;
