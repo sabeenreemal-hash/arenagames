@@ -722,9 +722,6 @@ db.serialize(() => {
     )
   `, () => {});
 
-  // ==========================================
-  // 13. QUIZ & EARN SYSTEM TABLES & SCHEMAS
-  // ==========================================
  // ==========================================
   // 13. QUIZ & EARN SYSTEM TABLES & SCHEMAS
   // ==========================================
@@ -797,28 +794,36 @@ db.serialize(() => {
     )
   `, () => {});
 
-  // Clean Question 26 Submissions (No screenshot columns, supports re-apply)
+  // Clean Question 26 Submissions Table
   db.run(`
     CREATE TABLE IF NOT EXISTS quiz_26_submissions (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       session_id TEXT NOT NULL UNIQUE,
       user_id INTEGER NOT NULL,
       quiz_type TEXT NOT NULL,
-      question_id INTEGER NOT NULL,
-      question_text TEXT NOT NULL,
-      selected_option TEXT NOT NULL,
-      assigned_admin TEXT NOT NULL,
+      question_id INTEGER DEFAULT 0,
+      question_text TEXT DEFAULT '',
+      selected_option TEXT DEFAULT '',
+      assigned_admin TEXT DEFAULT 'Admin',
       status TEXT DEFAULT 'PENDING' CHECK(status IN ('PENDING', 'APPROVED', 'REJECTED')),
-      reward_coins INTEGER NOT NULL DEFAULT 100,
-      is_reward_credited INTEGER DEFAULT 0,
+      reward_coins INTEGER DEFAULT 100,
+      is_reward_credited INTEGER DEFAULT 1,
+      timer_expires_at DATETIME DEFAULT NULL,
       reviewed_by TEXT DEFAULT NULL,
       reviewed_at DATETIME DEFAULT NULL,
       rejection_reason TEXT DEFAULT NULL,
-      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-      FOREIGN KEY(session_id) REFERENCES quiz_sessions(id) ON DELETE CASCADE,
-      FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )
-  `, () => {});
+  `, () => {
+    // Guarantees all columns exist even if table was created previously
+    addColumnIfNotExists('quiz_26_submissions', 'question_id', 'INTEGER', 0);
+    addColumnIfNotExists('quiz_26_submissions', 'question_text', 'TEXT', "''");
+    addColumnIfNotExists('quiz_26_submissions', 'selected_option', 'TEXT', "''");
+    addColumnIfNotExists('quiz_26_submissions', 'assigned_admin', 'TEXT', "'Admin'");
+    addColumnIfNotExists('quiz_26_submissions', 'timer_expires_at', 'DATETIME', 'NULL');
+    addColumnIfNotExists('quiz_26_submissions', 'reward_coins', 'INTEGER', 100);
+    addColumnIfNotExists('quiz_26_submissions', 'is_reward_credited', 'INTEGER', 1);
+  });
   db.run(`CREATE INDEX IF NOT EXISTS idx_q26_sub_status ON quiz_26_submissions(status);`, () => {});
   db.run(`CREATE INDEX IF NOT EXISTS idx_q26_sub_admin ON quiz_26_submissions(assigned_admin, status);`, () => {});
 
@@ -845,8 +850,8 @@ db.serialize(() => {
       `);
     }
   });
-  
-  // Seed initial beginner questions 1–25 (Math, Matching, General Knowledge)
+
+  // Seed initial beginner questions 1–25
   db.get('SELECT COUNT(*) as count FROM quiz_questions', (err, row) => {
     if (row && row.count === 0) {
       const defaultQuestions = [
@@ -890,7 +895,6 @@ db.serialize(() => {
       stmt.finalize();
     }
   });
-
   // ==========================================
   // 14. TIMEWALL OFFERWALL TABLES & CONFIG
   // ==========================================
