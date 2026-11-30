@@ -92,11 +92,11 @@ router.get('/submissions', (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// 3. Approve Question 26 -> Adds 100 Coins (Type A) or 50 Coins (Type B)
+// 3. Approve -> Coins are retained (NOT MINUSED)
 // ---------------------------------------------------------------------------
 router.post('/submissions/:id/approve', (req, res) => {
   const subId = req.params.id;
-  const reviewer = req.body.reviewer || 'Ruby';
+  const reviewer = req.body.reviewer || 'Admin';
 
   db.get('SELECT * FROM quiz_26_submissions WHERE id = ?', [subId], (err, sub) => {
     if (err || !sub) return res.status(404).json({ error: 'Submission not found' });
@@ -105,25 +105,10 @@ router.post('/submissions/:id/approve', (req, res) => {
     db.serialize(() => {
       db.run('BEGIN TRANSACTION');
 
-      // Add coins to wallet
-      db.run(
-        `UPDATE users 
-         SET balance = balance + ?, 
-             total_coins_earned = COALESCE(total_coins_earned, 0) + ? 
-         WHERE id = ?`,
-        [sub.reward_coins, sub.reward_coins, sub.user_id]
-      );
-
-      db.run(
-        `INSERT INTO transactions (user_id, type, amount, reference_id) 
-         VALUES (?, 'QUIZ_TASK_REWARD', ?, ?)`,
-        [sub.user_id, sub.reward_coins, `QUIZ_26_SUB_${sub.id}`]
-      );
-
+      // Coins were already given on submit, so no deduction and no duplicate addition
       db.run(
         `UPDATE quiz_26_submissions 
          SET status = 'APPROVED', 
-             is_reward_credited = 1, 
              reviewed_by = ?, 
              reviewed_at = CURRENT_TIMESTAMP 
          WHERE id = ?`,
@@ -139,33 +124,67 @@ router.post('/submissions/:id/approve', (req, res) => {
       );
 
       db.run('COMMIT', (commitErr) => {
-        if (commitErr) return res.status(500).json({ error: 'Approval commit failed' });
-        res.json({ success: true, message: `Approved! +${sub.reward_coins} coins credited to wallet.` });
+        if (commitErr) return res.status(500).json({ error: 'Approval failed' });
+        console.log(`✅ [APPROVED] Submission #${subId} approved. User retains +${sub.reward_coins} coins.`);
+        res.json({ success: true, message: `Approved! User keeps their ${sub.reward_coins} coins.` });
       });
     });
   });
 });
 
 // ---------------------------------------------------------------------------
-// 4. Reject Question 26 -> Enables user re-apply
+// 4. Reject -> DEDUCTS 100 OR 50 COINS & ALLOWS RETRY
 // ---------------------------------------------------------------------------
 router.post('/submissions/:id/reject', (req, res) => {
   const subId = req.params.id;
-  const { reason, reviewer } = req.body;
+  const reviewer = req.body.reviewer || 'Admin';
+  const reason = req.body.reason || 'Incorrect answer';
 
-  db.run(
-    `UPDATE quiz_26_submissions 
-     SET status = 'REJECTED', 
-         rejection_reason = ?, 
-         reviewed_by = ?, 
-         reviewed_at = CURRENT_TIMESTAMP 
-     WHERE id = ?`,
-    [reason || 'Incorrect answer selected. Please choose the correct option and re-apply.', reviewer || 'Admin', subId],
-    (err) => {
-      if (err) return res.status(500).json({ error: 'Rejection failed' });
-      res.json({ success: true, message: 'Answer marked rejected. User can now re-apply.' });
-    }
-  );
+  db.get('SELECT * FROM quiz_26_submissions WHERE id = ?', [subId], (err, sub) => {
+    if (err || !sub) return res.status(404).json({ error: 'Submission not found' });
+    if (sub.status === 'REJECTED') return res.json({ success: true, message: 'Already rejected' });
+
+    db.serialize(() => {
+      db.run('BEGIN TRANSACTION');
+
+      // 1. Deduct the coins that were granted on submit
+      db.run(
+        `UPDATE users 
+         SET balance = balance - ?, 
+             total_coins_earned = MAX(0, COALESCE(total_coins_earned, 0) - ?) 
+         WHERE id = ?`,
+        [sub.reward_coins, sub.reward_coins, sub.user_id]
+      );
+
+      // 2. Log deduction transaction
+      db.run(
+        `INSERT INTO transactions (user_id, type, amount, reference_id) 
+         VALUES (?, 'QUIZ_TASK_DEDUCTION', ?, ?)`,
+        [sub.user_id, -sub.reward_coins, `DEDUCT_SUB_${sub.id}`]
+      );
+
+      // 3. Mark as rejected so user can retry
+      db.run(
+        `UPDATE quiz_26_submissions 
+         SET status = 'REJECTED', 
+             is_reward_credited = 0,
+             rejection_reason = ?, 
+             reviewed_by = ?, 
+             reviewed_at = CURRENT_TIMESTAMP 
+         WHERE id = ?`,
+        [reason, reviewer, subId]
+      );
+
+      db.run('COMMIT', (commitErr) => {
+        if (commitErr) return res.status(500).json({ error: 'Rejection failed' });
+        console.log(`❌ [REJECTED] Submission #${subId} rejected. -${sub.reward_coins} coins deducted from User ${sub.user_id}.`);
+        res.json({
+          success: true,
+          message: `Answer rejected. -${sub.reward_coins} coins deducted. User can retry.`,
+        });
+      });
+    });
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -173,7 +192,7 @@ router.post('/submissions/:id/reject', (req, res) => {
 // ---------------------------------------------------------------------------
 router.get('/26-questions', (req, res) => {
   db.all('SELECT * FROM quiz_26_questions ORDER BY id DESC', (err, rows) => {
-    if (err) return res.status(500).json({ error: 'Failed to fetch Question 26 items' });
+    if (err) return res.status(500).json({ error: 'Failed to fetch questions' });
     res.json(rows || []);
   });
 });
@@ -204,7 +223,7 @@ router.delete('/26-questions/:id', (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// 6. Standard Questions Pool (Questions 1–25)
+// 6. Standard Questions Pool (1–25)
 // ---------------------------------------------------------------------------
 router.get('/questions', (req, res) => {
   db.all('SELECT * FROM quiz_questions ORDER BY id DESC', (err, rows) => {
