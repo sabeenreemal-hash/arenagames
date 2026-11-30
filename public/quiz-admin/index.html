@@ -2,139 +2,690 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Arena Games — Quiz & Earn Center</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { background: #0c0f1d; color: #f1f3f9; padding: 24px; }
+    :root {
+      --bg: #0b0e1b;
+      --card-bg: #14192d;
+      --card-hover: #192039;
+      --border: #232c4f;
+      --border-light: rgba(255, 255, 255, 0.08);
+      --accent: #3a86ff;
+      --accent-hover: #2670e8;
+      --warning: #ffb703;
+      --success: #06d6a0;
+      --danger: #ef476f;
+      --text: #f1f3f9;
+      --text-muted: #8ea1c1;
+    }
+
+    * { 
+      box-sizing: border-box; 
+      margin: 0; 
+      padding: 0; 
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; 
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body { 
+      background: var(--bg); 
+      color: var(--text); 
+      padding: 16px; 
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    @media (min-width: 768px) {
+      body { padding: 24px; }
+    }
+
+    /* HEADER */
+    .header { 
+      display: flex; 
+      flex-direction: column;
+      gap: 12px;
+      border-bottom: 1px solid var(--border); 
+      padding-bottom: 16px; 
+      margin-bottom: 20px; 
+    }
+
+    @media (min-width: 768px) {
+      .header {
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: center;
+      }
+    }
+
+    h1 { 
+      font-size: 20px; 
+      font-weight: 700; 
+      color: var(--warning); 
+      letter-spacing: -0.3px;
+    }
+
+    @media (min-width: 768px) {
+      h1 { font-size: 24px; }
+    }
+
+    .header-sub { 
+      font-size: 13px; 
+      color: var(--text-muted); 
+      margin-top: 4px; 
+    }
+
+    .header-status {
+      font-size: 12px; 
+      color: var(--text-muted); 
+      background: rgba(22, 27, 51, 0.6);
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      display: inline-block;
+      width: fit-content;
+    }
+
+    /* SCROLLABLE TABS */
+    .tabs-wrapper {
+      position: relative;
+      margin-bottom: 20px;
+    }
+
+    .tabs { 
+      display: flex; 
+      gap: 8px; 
+      overflow-x: auto;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .tabs::-webkit-scrollbar { display: none; }
+
+    .tab-btn { 
+      background: var(--card-bg); 
+      border: 1px solid var(--border); 
+      color: var(--text-muted); 
+      padding: 9px 16px; 
+      border-radius: 8px; 
+      cursor: pointer; 
+      font-weight: 600; 
+      font-size: 13px;
+      white-space: nowrap;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); 
+      flex-shrink: 0;
+    }
+
+    .tab-btn:hover { background: var(--card-hover); color: #fff; }
+    .tab-btn.active { 
+      background: var(--accent); 
+      color: #fff; 
+      border-color: var(--accent); 
+      box-shadow: 0 4px 12px rgba(58, 134, 255, 0.3);
+    }
+
+    /* TEAM CARDS (Ruby, Subash, Sabeen) */
+    .section-title {
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .team-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .team-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+      cursor: pointer;
+    }
+
+    .team-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+    }
+
+    .team-card-top {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .avatar {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 16px;
+      color: #fff;
+      flex-shrink: 0;
+    }
+
+    .avatar-ruby { background: linear-gradient(135deg, #ff007f, #7928ca); }
+    .avatar-subash { background: linear-gradient(135deg, #0070f3, #00dfd8); }
+    .avatar-sabeen { background: linear-gradient(135deg, #7928ca, #ff4d4d); }
+
+    .team-info h4 {
+      font-size: 15px;
+      color: #fff;
+      font-weight: 700;
+    }
+
+    .team-info span {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .team-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: rgba(0, 0, 0, 0.25);
+      padding: 10px;
+      border-radius: 8px;
+    }
+
+    .team-stat-item {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .team-stat-item span:first-child {
+      font-size: 10px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .team-stat-item span:last-child {
+      font-size: 16px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .btn-team-queue {
+      background: rgba(58, 134, 255, 0.15);
+      border: 1px solid rgba(58, 134, 255, 0.4);
+      color: var(--accent);
+      padding: 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      text-align: center;
+      transition: all 0.2s;
+    }
+
+    .team-card:hover .btn-team-queue {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    /* STATS GRID */
+    .stats-grid { 
+      display: grid; 
+      grid-template-columns: repeat(2, 1fr); 
+      gap: 12px; 
+      margin-bottom: 24px; 
+    }
+
+    @media (min-width: 600px) {
+      .stats-grid { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+    }
+
+    .stat-card { 
+      background: var(--card-bg); 
+      padding: 16px; 
+      border-radius: 12px; 
+      border: 1px solid var(--border); 
+      transition: transform 0.2s;
+    }
+
+    .stat-card:hover { transform: translateY(-2px); }
+
+    .stat-card h3 { 
+      font-size: 11px; 
+      color: var(--text-muted); 
+      margin-bottom: 6px; 
+      text-transform: uppercase; 
+      letter-spacing: 0.5px; 
+    }
+
+    .stat-card p { 
+      font-size: 22px; 
+      font-weight: 700; 
+      color: #fff; 
+    }
+
+    @media (min-width: 768px) {
+      .stat-card p { font-size: 26px; }
+    }
+
+    /* FILTERS & ADMIN PILLS */
+    .filters { 
+      display: flex; 
+      flex-direction: column;
+      gap: 12px; 
+      margin-bottom: 16px; 
+      background: var(--card-bg); 
+      padding: 16px; 
+      border-radius: 12px; 
+      border: 1px solid var(--border); 
+    }
+
+    @media (min-width: 768px) {
+      .filters { 
+        flex-direction: row; 
+        flex-wrap: wrap; 
+        align-items: center; 
+      }
+    }
+
+    .filter-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+      min-width: 140px;
+    }
+
+    @media (min-width: 768px) {
+      .filter-group {
+        flex-direction: row;
+        align-items: center;
+      }
+    }
+
+    /* Reviewer Quick Switch Pills */
+    .reviewer-pills {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      width: 100%;
+    }
+
+    .rev-pill {
+      background: #0c0f1d;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s;
+    }
+
+    .rev-pill.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    label { font-size: 12px; color: var(--text-muted); font-weight: 600; }
     
-    .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1f274a; padding-bottom: 16px; margin-bottom: 24px; }
-    h1 { font-size: 24px; font-weight: 700; color: #ffb703; }
-    .header-sub { font-size: 13px; color: #8e9bb0; margin-top: 4px; }
+    select, input, textarea, button { 
+      background: #0c0f1d; 
+      border: 1px solid var(--border); 
+      color: #fff; 
+      padding: 10px 14px; 
+      border-radius: 8px; 
+      font-size: 13px; 
+      outline: none; 
+      transition: border 0.2s;
+      width: 100%;
+    }
 
-    .tabs { display: flex; gap: 12px; margin-bottom: 24px; border-bottom: 1px solid #1f274a; padding-bottom: 12px; }
-    .tab-btn { background: #161b33; border: 1px solid #2a3463; color: #a0aec0; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-weight: 600; transition: all 0.2s; }
-    .tab-btn:hover { background: #1f274a; color: #fff; }
-    .tab-btn.active { background: #3a86ff; color: #fff; border-color: #3a86ff; }
+    @media (min-width: 768px) {
+      select, input, button { width: auto; }
+    }
 
-    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 24px; }
-    .stat-card { background: #161b33; padding: 16px; border-radius: 12px; border: 1px solid #252e56; }
-    .stat-card h3 { font-size: 12px; color: #8e9bb0; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; }
-    .stat-card p { font-size: 26px; font-weight: 700; color: #fff; }
+    select:focus, input:focus, textarea:focus { border-color: var(--accent); }
 
-    .filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 16px; background: #161b33; padding: 14px; border-radius: 10px; border: 1px solid #252e56; }
-    label { font-size: 13px; color: #a0aec0; font-weight: 600; }
-    select, input, textarea, button { background: #0c0f1d; border: 1px solid #2e3a6b; color: #fff; padding: 9px 14px; border-radius: 6px; font-size: 13px; outline: none; }
-    select:focus, input:focus, textarea:focus { border-color: #3a86ff; }
+    /* RESPONSIVE TABLE WRAPPER */
+    .table-container {
+      width: 100%;
+      overflow-x: auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--card-bg);
+      -webkit-overflow-scrolling: touch;
+      margin-top: 12px;
+    }
 
-    table { width: 100%; border-collapse: collapse; background: #161b33; border-radius: 10px; overflow: hidden; margin-top: 12px; border: 1px solid #21294e; }
-    th, td { padding: 14px 16px; text-align: left; border-bottom: 1px solid #21294e; font-size: 13px; vertical-align: middle; }
-    th { background: #1c2344; color: #8ea1c1; text-transform: uppercase; font-size: 11px; letter-spacing: 0.5px; }
-    tr:hover { background: #1a203d; }
+    table { 
+      width: 100%; 
+      border-collapse: collapse; 
+      text-align: left;
+      min-width: 800px;
+    }
 
-    .badge { padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; display: inline-block; }
-    .badge-PENDING { background: #ffb703; color: #000; }
-    .badge-APPROVED { background: #06d6a0; color: #000; }
-    .badge-REJECTED { background: #ef476f; color: #fff; }
+    th, td { 
+      padding: 12px 14px; 
+      border-bottom: 1px solid var(--border); 
+      font-size: 13px; 
+      vertical-align: middle; 
+    }
 
-    .btn-approve { background: #06d6a0; color: #000; border: none; padding: 6px 14px; font-weight: bold; cursor: pointer; border-radius: 6px; transition: opacity 0.2s; }
-    .btn-approve:hover { opacity: 0.85; }
-    .btn-reject { background: #ef476f; color: #fff; border: none; padding: 6px 14px; font-weight: bold; cursor: pointer; border-radius: 6px; margin-left: 6px; transition: opacity 0.2s; }
-    .btn-reject:hover { opacity: 0.85; }
-    .btn-delete { background: #551a28; color: #ff859e; border: 1px solid #ef476f; padding: 5px 10px; border-radius: 6px; cursor: pointer; }
-    .btn-delete:hover { background: #ef476f; color: #fff; }
+    th { 
+      background: #192039; 
+      color: var(--text-muted); 
+      text-transform: uppercase; 
+      font-size: 11px; 
+      letter-spacing: 0.5px; 
+      position: sticky;
+      top: 0;
+    }
 
-    .ans-box { display: inline-block; padding: 4px 10px; border-radius: 6px; font-weight: bold; font-size: 13px; }
-    .ans-match { background: rgba(6, 214, 160, 0.15); color: #06d6a0; border: 1px solid rgba(6, 214, 160, 0.4); }
-    .ans-mismatch { background: rgba(239, 71, 111, 0.15); color: #ef476f; border: 1px solid rgba(239, 71, 111, 0.4); }
+    tr:hover { background: rgba(255, 255, 255, 0.02); }
 
-    .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); align-items: center; justify-content: center; z-index: 999; }
-    .modal-content { background: #161b33; padding: 24px; border-radius: 14px; max-width: 480px; width: 90%; border: 1px solid #2e3a6b; }
+    /* BADGES & ACTION BUTTONS */
+    .badge { 
+      padding: 4px 8px; 
+      border-radius: 6px; 
+      font-size: 11px; 
+      font-weight: 700; 
+      display: inline-block; 
+      white-space: nowrap;
+    }
+    .badge-PENDING { background: var(--warning); color: #000; }
+    .badge-APPROVED { background: var(--success); color: #000; }
+    .badge-REJECTED { background: var(--danger); color: #fff; }
 
-    .empty-state { text-align: center; padding: 40px; color: #8e9bb0; font-size: 14px; }
+    .action-group {
+      display: flex;
+      gap: 6px;
+      flex-wrap: nowrap;
+    }
+
+    .btn-approve { 
+      background: var(--success); 
+      color: #000; 
+      border: none; 
+      padding: 7px 12px; 
+      font-weight: 700; 
+      cursor: pointer; 
+      border-radius: 6px; 
+      font-size: 12px;
+      white-space: nowrap;
+      transition: opacity 0.2s; 
+    }
+
+    .btn-reject { 
+      background: var(--danger); 
+      color: #fff; 
+      border: none; 
+      padding: 7px 12px; 
+      font-weight: 700; 
+      cursor: pointer; 
+      border-radius: 6px; 
+      font-size: 12px;
+      white-space: nowrap;
+      transition: opacity 0.2s; 
+    }
+
+    .btn-delete { 
+      background: #551a28; 
+      color: #ff859e; 
+      border: 1px solid var(--danger); 
+      padding: 6px 12px; 
+      border-radius: 6px; 
+      cursor: pointer; 
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .btn-approve:hover, .btn-reject:hover { opacity: 0.88; }
+    .btn-delete:hover { background: var(--danger); color: #fff; }
+
+    .ans-box { 
+      display: inline-block; 
+      padding: 4px 8px; 
+      border-radius: 6px; 
+      font-weight: 600; 
+      font-size: 12px; 
+      white-space: nowrap;
+    }
+    .ans-match { background: rgba(6, 214, 160, 0.15); color: var(--success); border: 1px solid rgba(6, 214, 160, 0.4); }
+    .ans-mismatch { background: rgba(239, 71, 111, 0.15); color: var(--danger); border: 1px solid rgba(239, 71, 111, 0.4); }
+
+    /* FORM GRID FOR QUESTION ENTRY */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    @media (min-width: 640px) {
+      .form-grid { grid-template-columns: 1fr 1fr; }
+      .col-span-2 { grid-column: span 2; }
+    }
+
+    /* MODAL */
+    .modal { 
+      display: none; 
+      position: fixed; 
+      inset: 0; 
+      background: rgba(0,0,0,0.75); 
+      backdrop-filter: blur(4px);
+      align-items: center; 
+      justify-content: center; 
+      z-index: 999; 
+      padding: 16px;
+      animation: fadeIn 0.2s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .modal-content { 
+      background: var(--card-bg); 
+      padding: 22px; 
+      border-radius: 16px; 
+      max-width: 480px; 
+      width: 100%; 
+      border: 1px solid var(--border); 
+      box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+    }
+
+    .empty-state { text-align: center; padding: 40px; color: var(--text-muted); font-size: 13px; }
   </style>
 </head>
 <body>
 
+  <!-- HEADER -->
   <div class="header">
     <div>
       <h1>Arena Games — Quiz & Earn Center</h1>
-      <div class="header-sub">Review Queue: Ruby • Subash • Sabeen</div>
+      <div class="header-sub">Review Queue Team: Ruby • Subash • Sabeen</div>
     </div>
-    <div style="font-size: 12px; color: #8e9bb0; text-align: right;">
-      Server Location: Nepal Standard Time (UTC+5:45)<br>
-      <span style="color:#06d6a0;">● Active</span>
+    <div class="header-status">
+      Server Time: Nepal Standard Time (UTC+5:45)<br>
+      <span style="color:var(--success); font-weight: bold;">● Active Review Queue</span>
     </div>
   </div>
 
-  <div class="tabs">
-    <button class="tab-btn active" onclick="switchTab('dashboard')">Overview & Stats</button>
-    <button class="tab-btn" onclick="switchTab('submissions')">Question 26 Review Queue</button>
-    <button class="tab-btn" onclick="switchTab('q26Pool')">26th Quiz Questions Pool</button>
-    <button class="tab-btn" onclick="switchTab('qPool')">Questions 1–25 Pool</button>
+  <!-- NAVIGATION TABS -->
+  <div class="tabs-wrapper">
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('dashboard')">Overview & Stats</button>
+      <button class="tab-btn" onclick="switchTab('submissions')">Q26 Review Queue</button>
+      <button class="tab-btn" onclick="switchTab('q26Pool')">26th Quiz Questions Pool</button>
+      <button class="tab-btn" onclick="switchTab('qPool')">Questions 1–25 Pool</button>
+    </div>
   </div>
 
-  <!-- TAB 1: METRICS & STATS -->
+  <!-- TAB 1: METRICS & REVIEWER SQUAD -->
   <div id="tab-dashboard">
+    <!-- DEDICATED REVIEWER SECTION: Ruby, Subash, Sabeen -->
+    <div class="section-title">
+      <span>👥 Admin Review Team</span>
+    </div>
+    <div class="team-grid">
+      <!-- Ruby -->
+      <div class="team-card" onclick="filterByAdminDirect('Ruby')">
+        <div class="team-card-top">
+          <div class="avatar avatar-ruby">R</div>
+          <div class="team-info">
+            <h4>Ruby</h4>
+            <span>Admin Reviewer</span>
+          </div>
+        </div>
+        <div class="team-stats">
+          <div class="team-stat-item">
+            <span>Pending Tasks</span>
+            <span style="color: var(--warning);" id="rubyPending">0</span>
+          </div>
+          <div class="team-stat-item">
+            <span>Reviewed</span>
+            <span style="color: var(--success);" id="rubyReviewed">0</span>
+          </div>
+        </div>
+        <div class="btn-team-queue">Open Ruby's Queue →</div>
+      </div>
+
+      <!-- Subash -->
+      <div class="team-card" onclick="filterByAdminDirect('Subash')">
+        <div class="team-card-top">
+          <div class="avatar avatar-subash">S</div>
+          <div class="team-info">
+            <h4>Subash</h4>
+            <span>Admin Reviewer</span>
+          </div>
+        </div>
+        <div class="team-stats">
+          <div class="team-stat-item">
+            <span>Pending Tasks</span>
+            <span style="color: var(--warning);" id="subashPending">0</span>
+          </div>
+          <div class="team-stat-item">
+            <span>Reviewed</span>
+            <span style="color: var(--success);" id="subashReviewed">0</span>
+          </div>
+        </div>
+        <div class="btn-team-queue">Open Subash's Queue →</div>
+      </div>
+
+      <!-- Sabeen -->
+      <div class="team-card" onclick="filterByAdminDirect('Sabeen')">
+        <div class="team-card-top">
+          <div class="avatar avatar-sabeen">Sb</div>
+          <div class="team-info">
+            <h4>Sabeen</h4>
+            <span>Admin Reviewer</span>
+          </div>
+        </div>
+        <div class="team-stats">
+          <div class="team-stat-item">
+            <span>Pending Tasks</span>
+            <span style="color: var(--warning);" id="sabeenPending">0</span>
+          </div>
+          <div class="team-stat-item">
+            <span>Reviewed</span>
+            <span style="color: var(--success);" id="sabeenReviewed">0</span>
+          </div>
+        </div>
+        <div class="btn-team-queue">Open Sabeen's Queue →</div>
+      </div>
+    </div>
+
+    <!-- GENERAL STATS -->
+    <div class="section-title">
+      <span>📊 Global Metrics</span>
+    </div>
     <div class="stats-grid">
       <div class="stat-card"><h3>Total Sessions</h3><p id="stSessions">0</p></div>
-      <div class="stat-card"><h3>Type A Sessions (100c)</h3><p id="stTypeA">0</p></div>
-      <div class="stat-card"><h3>Type B Sessions (50c)</h3><p id="stTypeB">0</p></div>
+      <div class="stat-card"><h3>Type A (100c)</h3><p id="stTypeA">0</p></div>
+      <div class="stat-card"><h3>Type B (50c)</h3><p id="stTypeB">0</p></div>
       <div class="stat-card"><h3>Q26 Submissions</h3><p id="stSubmitted">0</p></div>
-      <div class="stat-card"><h3>Pending Verification</h3><p id="stPending" style="color:#ffb703;">0</p></div>
-      <div class="stat-card"><h3>Approved</h3><p id="stApproved" style="color:#06d6a0;">0</p></div>
-      <div class="stat-card"><h3>Rejected</h3><p id="stRejected" style="color:#ef476f;">0</p></div>
-      <div class="stat-card"><h3>Total Coins Distributed</h3><p id="stCoins" style="color:#ffd166;">0</p></div>
+      <div class="stat-card"><h3>Pending Verification</h3><p id="stPending" style="color:var(--warning);">0</p></div>
+      <div class="stat-card"><h3>Approved</h3><p id="stApproved" style="color:var(--success);">0</p></div>
+      <div class="stat-card"><h3>Rejected</h3><p id="stRejected" style="color:var(--danger);">0</p></div>
+      <div class="stat-card"><h3>Total Coins Given</h3><p id="stCoins" style="color:#ffd166;">0</p></div>
     </div>
   </div>
 
   <!-- TAB 2: QUESTION 26 REVIEW QUEUE -->
   <div id="tab-submissions" style="display:none;">
     <div class="filters">
-      <label>Assigned Admin:</label>
-      <select id="filterAdmin" onchange="loadSubmissions()">
-        <option value="ALL">All Admins (Ruby, Subash, Sabeen)</option>
-        <option value="Ruby">Ruby</option>
-        <option value="Subash">Subash</option>
-        <option value="Sabeen">Sabeen</option>
-      </select>
+      <!-- Quick Reviewer Pills on Top of Filter -->
+      <div style="width: 100%;">
+        <label style="display: block; margin-bottom: 6px;">Filter By Admin:</label>
+        <div class="reviewer-pills">
+          <button class="rev-pill active" onclick="setAdminFilter('ALL', this)">All Admins</button>
+          <button class="rev-pill" onclick="setAdminFilter('Ruby', this)">Ruby</button>
+          <button class="rev-pill" onclick="setAdminFilter('Subash', this)">Subash</button>
+          <button class="rev-pill" onclick="setAdminFilter('Sabeen', this)">Sabeen</button>
+        </div>
+      </div>
 
-      <label style="margin-left:16px;">Status:</label>
-      <select id="filterStatus" onchange="loadSubmissions()">
-        <option value="ALL">All Statuses</option>
-        <option value="PENDING" selected>PENDING (Needs Review)</option>
-        <option value="APPROVED">APPROVED (Coins Kept)</option>
-        <option value="REJECTED">REJECTED (Coins Deducted)</option>
-      </select>
+      <input type="hidden" id="filterAdmin" value="ALL" />
 
-      <button style="margin-left: auto; background:#3a86ff; color:#fff; cursor:pointer;" onclick="loadSubmissions()">Refresh Queue</button>
+      <div class="filter-group">
+        <label>Status Filter:</label>
+        <select id="filterStatus" onchange="loadSubmissions()">
+          <option value="ALL">All Statuses</option>
+          <option value="PENDING" selected>PENDING (Needs Review)</option>
+          <option value="APPROVED">APPROVED (Coins Kept)</option>
+          <option value="REJECTED">REJECTED (Coins Deducted)</option>
+        </select>
+      </div>
+
+      <button style="background:var(--accent); color:#fff; cursor:pointer; font-weight: bold;" onclick="loadSubmissions()">
+        🔄 Refresh Queue
+      </button>
     </div>
 
-    <table>
-      <thead>
-        <tr>
-          <th>ID</th>
-          <th>User</th>
-          <th>Type</th>
-          <th>Question 26</th>
-          <th>User Answer</th>
-          <th>Correct Answer</th>
-          <th>Reward</th>
-          <th>Reviewer</th>
-          <th>Status</th>
-          <th>Actions</th>
-        </tr>
-      </thead>
-      <tbody id="subTable"></tbody>
-    </table>
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>User</th>
+            <th>Type</th>
+            <th>Question 26</th>
+            <th>User Answer</th>
+            <th>Correct</th>
+            <th>Reward</th>
+            <th>Assigned Admin</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="subTable"></tbody>
+      </table>
+    </div>
   </div>
 
   <!-- TAB 3: 26th QUIZ QUESTIONS POOL -->
   <div id="tab-q26Pool" style="display:none;">
     <div class="stat-card" style="margin-bottom:20px;">
-      <h3 style="color:#ffb703; font-size:15px; margin-bottom:12px;">Add New 26th Quiz Question</h3>
-      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
-        <input type="text" id="q26Text" placeholder="Question Text (e.g., What is the capital of Nepal?)" style="grid-column: span 2;" />
+      <h3 style="color:var(--warning); font-size:14px; margin-bottom:12px;">Add New 26th Quiz Question</h3>
+      <div class="form-grid">
+        <input type="text" id="q26Text" class="col-span-2" placeholder="Question Text (e.g., What is the capital of Nepal?)" />
         <input type="text" id="q26A" placeholder="Option A" />
         <input type="text" id="q26B" placeholder="Option B" />
         <input type="text" id="q26C" placeholder="Option C" />
@@ -151,33 +702,35 @@
           <option value="TYPE_B">Type B Only (50 Coins)</option>
         </select>
       </div>
-      <button onclick="saveQuestion26()" style="margin-top:14px; background:#06d6a0; color:#000; font-weight:bold; cursor:pointer;">
+      <button onclick="saveQuestion26()" style="margin-top:14px; background:var(--success); color:#000; font-weight:bold; cursor:pointer;">
         + Add Question 26 to Pool
       </button>
     </div>
 
-    <table>
-      <thead>
-        <tr>
-          <th>ID</th>
-          <th>Type</th>
-          <th>Question</th>
-          <th>Options</th>
-          <th>Correct</th>
-          <th>Reward</th>
-          <th>Action</th>
-        </tr>
-      </thead>
-      <tbody id="q26Table"></tbody>
-    </table>
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Type</th>
+            <th>Question</th>
+            <th>Options</th>
+            <th>Correct</th>
+            <th>Reward</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="q26Table"></tbody>
+      </table>
+    </div>
   </div>
 
   <!-- TAB 4: QUESTIONS 1–25 POOL -->
   <div id="tab-qPool" style="display:none;">
     <div class="stat-card" style="margin-bottom:20px;">
-      <h3 style="color:#3a86ff; font-size:15px; margin-bottom:12px;">Add Standard Question (Levels 1–25)</h3>
-      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
-        <input type="text" id="qText" placeholder="Question Text" style="grid-column: span 2;" />
+      <h3 style="color:var(--accent); font-size:14px; margin-bottom:12px;">Add Standard Question (Levels 1–25)</h3>
+      <div class="form-grid">
+        <input type="text" id="qText" class="col-span-2" placeholder="Question Text" />
         <input type="text" id="qA" placeholder="Option A" />
         <input type="text" id="qB" placeholder="Option B" />
         <input type="text" id="qC" placeholder="Option C" />
@@ -194,38 +747,40 @@
           <option value="GK">General Knowledge</option>
         </select>
       </div>
-      <button onclick="saveStandardQuestion()" style="margin-top:14px; background:#3a86ff; color:#fff; font-weight:bold; cursor:pointer;">
+      <button onclick="saveStandardQuestion()" style="margin-top:14px; background:var(--accent); color:#fff; font-weight:bold; cursor:pointer;">
         + Add to Questions 1–25 Pool
       </button>
     </div>
 
-    <table>
-      <thead>
-        <tr>
-          <th>ID</th>
-          <th>Category</th>
-          <th>Question</th>
-          <th>Correct</th>
-          <th>Action</th>
-        </tr>
-      </thead>
-      <tbody id="qTable"></tbody>
-    </table>
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Category</th>
+            <th>Question</th>
+            <th>Correct</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="qTable"></tbody>
+      </table>
+    </div>
   </div>
 
   <!-- REJECTION REASON MODAL -->
   <div class="modal" id="rejectModal">
     <div class="modal-content">
-      <h3 style="margin-bottom:8px; color:#ef476f;">Reject Answer & Deduct Coins</h3>
-      <p style="font-size:13px; color:#a0aec0; margin-bottom:14px; line-height:1.4;">
-        This answer was incorrect. Confirming rejection will <strong>deduct the 100 or 50 coins</strong> from the user's wallet and let them retry.
+      <h3 style="margin-bottom:8px; color:var(--danger); font-size: 16px;">Reject Answer & Deduct Coins</h3>
+      <p style="font-size:13px; color:var(--text-muted); margin-bottom:14px; line-height:1.4;">
+        This answer was marked incorrect. Confirming rejection will <strong>deduct the coins</strong> from the user's wallet.
       </p>
       <label style="display:block; margin-bottom:6px;">Rejection Reason:</label>
       <input type="text" id="rejectReason" style="width:100%; margin-bottom:18px;" value="Incorrect answer" />
       
       <div style="display:flex; justify-content:flex-end; gap:8px;">
-        <button onclick="closeModal()">Cancel</button>
-        <button class="btn-reject" onclick="confirmReject()">Confirm Rejection & Minus Coins</button>
+        <button onclick="closeModal()" style="background:#252e56;">Cancel</button>
+        <button class="btn-reject" onclick="confirmReject()">Confirm Rejection</button>
       </div>
     </div>
   </div>
@@ -235,7 +790,9 @@
 
     function switchTab(name) {
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      event.target.classList.add('active');
+      const buttons = Array.from(document.querySelectorAll('.tab-btn'));
+      const activeBtn = buttons.find(btn => btn.getAttribute('onclick')?.includes(name));
+      if (activeBtn) activeBtn.classList.add('active');
       
       document.getElementById('tab-dashboard').style.display = name === 'dashboard' ? 'block' : 'none';
       document.getElementById('tab-submissions').style.display = name === 'submissions' ? 'block' : 'none';
@@ -246,6 +803,22 @@
       if (name === 'submissions') loadSubmissions();
       if (name === 'q26Pool') loadQ26Pool();
       if (name === 'qPool') loadQPool();
+    }
+
+    // Direct Quick filter from team cards
+    function filterByAdminDirect(adminName) {
+      switchTab('submissions');
+      const pills = document.querySelectorAll('.rev-pill');
+      pills.forEach(p => {
+        if (p.textContent.trim() === adminName) setAdminFilter(adminName, p);
+      });
+    }
+
+    function setAdminFilter(admin, element) {
+      document.querySelectorAll('.rev-pill').forEach(btn => btn.classList.remove('active'));
+      element.classList.add('active');
+      document.getElementById('filterAdmin').value = admin;
+      loadSubmissions();
     }
 
     async function loadStats() {
@@ -260,6 +833,18 @@
         document.getElementById('stApproved').innerText = data.approvedTasks || 0;
         document.getElementById('stRejected').innerText = data.rejectedTasks || 0;
         document.getElementById('stCoins').innerText = (data.totalCoinsDistributed || 0).toLocaleString();
+
+        // Team Reviewer Metrics (Ruby, Subash, Sabeen)
+        if (data.reviewerBreakdown) {
+          document.getElementById('rubyPending').innerText = data.reviewerBreakdown.Ruby?.pending || 0;
+          document.getElementById('rubyReviewed').innerText = data.reviewerBreakdown.Ruby?.reviewed || 0;
+
+          document.getElementById('subashPending').innerText = data.reviewerBreakdown.Subash?.pending || 0;
+          document.getElementById('subashReviewed').innerText = data.reviewerBreakdown.Subash?.reviewed || 0;
+
+          document.getElementById('sabeenPending').innerText = data.reviewerBreakdown.Sabeen?.pending || 0;
+          document.getElementById('sabeenReviewed').innerText = data.reviewerBreakdown.Sabeen?.reviewed || 0;
+        }
       } catch (err) {
         console.error('Failed to load stats:', err);
       }
@@ -284,32 +869,42 @@
         data.forEach(sub => {
           const isMatch = sub.correct_option && sub.selected_option === sub.correct_option;
           const tr = document.createElement('tr');
+          
+          let reviewerColor = '#3a86ff';
+          if (sub.assigned_admin === 'Ruby') reviewerColor = '#ff007f';
+          if (sub.assigned_admin === 'Subash') reviewerColor = '#00d2ff';
+          if (sub.assigned_admin === 'Sabeen') reviewerColor = '#9d4edd';
+
           tr.innerHTML = `
             <td>#${sub.id}</td>
-            <td><strong>${sub.username || 'User'}</strong><br><span style="font-size:11px;color:#8e9bb0;">ID: ${sub.user_id}</span></td>
+            <td><strong>${sub.username || 'User'}</strong><br><span style="font-size:11px;color:var(--text-muted);">UID: ${sub.user_id}</span></td>
             <td><span class="badge" style="background:#252e56; color:#fff;">${sub.quiz_type}</span></td>
-            <td style="max-width:260px;">${sub.question_text || 'Final Question'}</td>
-            <td><span class="ans-box ${isMatch ? 'ans-match' : 'ans-mismatch'}">Option ${sub.selected_option}</span></td>
-            <td><span class="ans-box ans-match">Option ${sub.correct_option || 'N/A'}</span></td>
+            <td style="max-width:240px; white-space:normal;">${sub.question_text || 'Final Question'}</td>
+            <td><span class="ans-box ${isMatch ? 'ans-match' : 'ans-mismatch'}">Opt ${sub.selected_option}</span></td>
+            <td><span class="ans-box ans-match">Opt ${sub.correct_option || 'N/A'}</span></td>
             <td><span style="color:#ffd166; font-weight:bold;">+${sub.reward_coins}</span></td>
-            <td><span style="color:#3a86ff; font-weight:bold;">${sub.assigned_admin}</span></td>
+            <td><span style="color:${reviewerColor}; font-weight:bold;">👤 ${sub.assigned_admin || 'Unassigned'}</span></td>
             <td><span class="badge badge-${sub.status}">${sub.status}</span></td>
             <td>
               ${sub.status === 'PENDING' ? `
-                <button class="btn-approve" onclick="approveSub(${sub.id})">Approve (Keep Coins)</button>
-                <button class="btn-reject" onclick="openRejectModal(${sub.id})">Reject (Minus Coins)</button>
-              ` : `<span style="font-size:12px;color:#8e9bb0;">${sub.reviewed_by ? 'By ' + sub.reviewed_by : 'Settled'}</span>`}
+                <div class="action-group">
+                  <button class="btn-approve" onclick="approveSub(${sub.id})">Approve</button>
+                  <button class="btn-reject" onclick="openRejectModal(${sub.id})">Reject</button>
+                </div>
+              ` : `<span style="font-size:11px; color:var(--text-muted);">${sub.reviewed_by ? 'By ' + sub.reviewed_by : 'Settled'}</span>`}
             </td>
           `;
           tbody.appendChild(tr);
         });
       } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="10" class="empty-state" style="color:#ef476f;">Error loading submissions: ${err.message}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="10" class="empty-state" style="color:var(--danger);">Error loading queue: ${err.message}</td></tr>`;
       }
     }
 
     async function approveSub(id) {
-      const reviewer = document.getElementById('filterAdmin').value === 'ALL' ? 'Admin' : document.getElementById('filterAdmin').value;
+      const currentAdmin = document.getElementById('filterAdmin').value;
+      const reviewer = currentAdmin === 'ALL' ? 'Admin' : currentAdmin;
+      
       const res = await fetch(`/api/admin/quiz/submissions/${id}/approve`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -317,7 +912,6 @@
       });
       const data = await res.json();
       if (data.success) {
-        alert(data.message || 'Approved! User keeps their coins.');
         loadSubmissions();
         loadStats();
       } else {
@@ -338,7 +932,9 @@
 
     async function confirmReject() {
       const reason = document.getElementById('rejectReason').value || 'Incorrect answer';
-      const reviewer = document.getElementById('filterAdmin').value === 'ALL' ? 'Admin' : document.getElementById('filterAdmin').value;
+      const currentAdmin = document.getElementById('filterAdmin').value;
+      const reviewer = currentAdmin === 'ALL' ? 'Admin' : currentAdmin;
+
       const res = await fetch(`/api/admin/quiz/submissions/${currentSubId}/reject`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -346,7 +942,6 @@
       });
       const data = await res.json();
       if (data.success) {
-        alert(data.message || 'Rejected! Coins deducted from user.');
         closeModal();
         loadSubmissions();
         loadStats();
@@ -364,7 +959,7 @@
         const data = await res.json();
         tbody.innerHTML = '';
         if (!data || data.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="7" class="empty-state">No Question 26 entries found. Add one above!</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="7" class="empty-state">No Question 26 entries found.</td></tr>';
           return;
         }
         data.forEach(q => {
@@ -372,16 +967,16 @@
           tr.innerHTML = `
             <td>#${q.id}</td>
             <td><span class="badge" style="background:#252e56; color:#fff;">${q.quiz_type}</span></td>
-            <td><strong>${q.question_text}</strong></td>
-            <td style="font-size:12px; color:#a0aec0;">A: ${q.option_a} | B: ${q.option_b} | C: ${q.option_c} | D: ${q.option_d}</td>
-            <td><span class="ans-box ans-match">Option ${q.correct_option}</span></td>
+            <td style="max-width:200px;"><strong>${q.question_text}</strong></td>
+            <td style="font-size:12px; color:var(--text-muted);">A: ${q.option_a} | B: ${q.option_b} | C: ${q.option_c} | D: ${q.option_d}</td>
+            <td><span class="ans-box ans-match">Opt ${q.correct_option}</span></td>
             <td><span style="color:#ffd166; font-weight:bold;">+${q.reward_coins}</span></td>
             <td><button class="btn-delete" onclick="deleteQ26(${q.id})">Delete</button></td>
           `;
           tbody.appendChild(tr);
         });
       } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="7" class="empty-state" style="color:#ef476f;">Error: ${err.message}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="empty-state" style="color:var(--danger);">Error: ${err.message}</td></tr>`;
       }
     }
 
@@ -408,7 +1003,7 @@
       });
       const data = await res.json();
       if (data.success) {
-        alert('Question 26 successfully added to pool!');
+        alert('Question 26 added successfully!');
         document.getElementById('q26Text').value = '';
         document.getElementById('q26A').value = '';
         document.getElementById('q26B').value = '';
@@ -416,12 +1011,12 @@
         document.getElementById('q26D').value = '';
         loadQ26Pool();
       } else {
-        alert('Error: ' + (data.error || 'Failed to save Question 26'));
+        alert('Error: ' + (data.error || 'Failed to save question'));
       }
     }
 
     async function deleteQ26(id) {
-      if (!confirm('Are you sure you want to delete this Question 26?')) return;
+      if (!confirm('Are you sure you want to delete this question?')) return;
       await fetch(`/api/admin/quiz/26-questions/${id}`, { method: 'DELETE' });
       loadQ26Pool();
     }
@@ -450,7 +1045,7 @@
           tbody.appendChild(tr);
         });
       } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="5" class="empty-state" style="color:#ef476f;">Error: ${err.message}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="5" class="empty-state" style="color:var(--danger);">Error: ${err.message}</td></tr>`;
       }
     }
 
@@ -466,7 +1061,7 @@
       };
 
       if (!payload.questionText || !payload.optionA || !payload.optionB) {
-        return alert('Please enter question text and options.');
+        return alert('Please enter question text and at least 2 options.');
       }
 
       await fetch('/api/admin/quiz/questions', {
@@ -490,7 +1085,13 @@
       loadQPool();
     }
 
-    // Initial Load
+    // Modal background click close
+    window.onclick = function(event) {
+      const modal = document.getElementById('rejectModal');
+      if (event.target === modal) closeModal();
+    }
+
+    // Initial load
     loadStats();
   </script>
 </body>
