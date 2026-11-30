@@ -5,79 +5,48 @@ const router = express.Router();
 const db = require('../database');
 const authenticateToken = require('../middleware/auth');
 
-const DEFAULT_CYCLE_DAYS = 30;
-const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+const CYCLE_DAYS = 30;
+const CYCLE_MS = CYCLE_DAYS * 24 * 60 * 60 * 1000;
+const MIN_INVOICE_COINS = 5000;
+const COINS_PER_TEN_RUPEES = 1000; // 1,000 coins = ₹10 (i.e. 1 coin = ₹0.01)
 
 // ===========================================================================
-// 0. Database Auto-Migration & Schema Setup (Safe & Non-destructive)
+// 0. Database Auto-Migration & Schema Setup
 // ===========================================================================
 db.serialize(() => {
+  // Invoices Table
   db.run(`
-    CREATE TABLE IF NOT EXISTS new_withdrawals (
+    CREATE TABLE IF NOT EXISTS invoices (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
+      invoice_code TEXT UNIQUE NOT NULL,
       user_id INTEGER NOT NULL,
+      user_name TEXT,
       payment_method TEXT NOT NULL,
-      account_info TEXT NOT NULL,
-      tier_id TEXT NOT NULL,
+      payment_details TEXT NOT NULL,
       coin_amount INTEGER NOT NULL,
-      payout_amount REAL NOT NULL,
-      currency TEXT DEFAULT 'NPR',
-      bonus_note TEXT,
+      rupee_amount REAL NOT NULL,
       status TEXT DEFAULT 'PENDING',
       rejection_reason TEXT,
-      cycle_number INTEGER DEFAULT 1,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       processed_at DATETIME,
       processed_by TEXT
     )
   `);
 
-  db.run(`
-    CREATE TABLE IF NOT EXISTS new_wallet_config (
-      key TEXT PRIMARY KEY,
-      value TEXT NOT NULL
-    )
-  `);
-
-  // Safely ensure columns exist in users table without crashing
+  // Ensure users table has payment method and cycle columns
   db.all("PRAGMA table_info(users)", (err, columns) => {
     if (!err && columns) {
       const colNames = columns.map(c => c.name);
-      if (!colNames.includes('last_monthly_withdrawal_at')) {
-        db.run("ALTER TABLE users ADD COLUMN last_monthly_withdrawal_at TEXT", () => {});
+      if (!colNames.includes('payment_method')) {
+        db.run("ALTER TABLE users ADD COLUMN payment_method TEXT", () => {});
       }
-      if (!colNames.includes('monthly_cycle_count')) {
-        db.run("ALTER TABLE users ADD COLUMN monthly_cycle_count INTEGER DEFAULT 0", () => {});
+      if (!colNames.includes('payment_details')) {
+        db.run("ALTER TABLE users ADD COLUMN payment_details TEXT", () => {});
+      }
+      if (!colNames.includes('cycle_started_at')) {
+        db.run("ALTER TABLE users ADD COLUMN cycle_started_at DATETIME", () => {});
       }
     }
-  });
-
-  // Seed default configuration
-  const defaultConfigs = [
-    ['cycle_days', '30'],
-    ['old_user_grace_allowed', 'true'],
-    ['whatsapp_number', '+9779800000000'],
-    ['whatsapp_default_msg', 'Hello Arena Games Support, I have a question regarding my monthly redemption.'],
-    ['redemption_explanation_title', 'Why does redemption take 1 month?'],
-    ['redemption_explanation_body', 'We earn revenue through in-app advertisements and sponsor partner networks. These advertising partners pay out on 30-day NET billing cycles. We share 50% of our real earned revenue with players. Monthly cycles ensure Arena Games remains 100% sustainable and financially secure!'],
-    ['payment_methods', JSON.stringify([
-      { id: 'eSewa', name: 'eSewa Mobile Wallet', icon: '🟢', min_coins: 100000, currency: 'NPR', label: 'eSewa ID (Mobile Number)', hint: '98XXXXXXXX', enabled: true },
-      { id: 'Khalti', name: 'Khalti Digital Wallet', icon: '🟣', min_coins: 100000, currency: 'NPR', label: 'Khalti ID (Mobile Number)', hint: '98XXXXXXXX', enabled: true }
-    ])],
-    ['redemption_tiers', JSON.stringify([
-      { id: 'tier_100k', name: '1 Monthly Card', coins: 100000, payout: 1000, currency: 'NPR', popular: false, bonus: 'Standard' },
-      { id: 'tier_200k', name: '2 Monthly Cards', coins: 200000, payout: 2100, currency: 'NPR', popular: true, bonus: '+ NPR 100 Bonus' },
-      { id: 'tier_500k', name: '5 Monthly Cards', coins: 500000, payout: 5500, currency: 'NPR', popular: false, bonus: '+ 1 Weekly Bonus Card' },
-      { id: 'tier_1m',   name: '10 Monthly Cards', coins: 1000000, payout: 11500, currency: 'NPR', popular: false, bonus: '+ 2 Weekly Cards + VIP Priority' }
-    ])],
-    ['promotional_offers', JSON.stringify([
-      { id: 'promo_starter', title: '50/50 Revenue Guarantee', description: 'Real advertiser ad-spend shared directly with you every month.', tag: 'Transparent' },
-      { id: 'promo_combo', title: 'Monthly + Weekly Card Bundle', description: 'Redeem 500k coins or higher to receive a bonus Weekly Booster Card.', tag: 'Popular Offer' }
-    ])]
-  ];
-
-  defaultConfigs.forEach(([key, val]) => {
-    db.run("INSERT OR IGNORE INTO new_wallet_config (key, value) VALUES (?, ?)", [key, val]);
   });
 });
 
@@ -92,206 +61,111 @@ function parseUtc(val) {
   return isNaN(d.getTime()) ? null : d;
 }
 
-// ===========================================================================
-// 1. User Wallet Details, Monthly Cycle Status & Eligibility
-// ===========================================================================
-router.get('/status', authenticateToken, (req, res) => {
-  const userId = req.user.id;
+function generateInvoiceCode(userId) {
+  const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  const rand = Math.floor(1000 + Math.random() * 9000);
+  return `INV-${dateStr}-U${userId}-${rand}`;
+}
 
-  db.get(
-    `SELECT id, username, email, balance, COALESCE(weekly_coins, 0) as weekly_coins, 
-            created_at, last_monthly_withdrawal_at, COALESCE(monthly_cycle_count, 0) as monthly_cycle_count 
-     FROM users WHERE id = ?`,
-    [userId],
-    (err, user) => {
-      if (err) {
-        console.error('[NewWallet /status SQL Error]:', err);
-        return res.status(500).json({ error: 'Database error fetching profile: ' + err.message });
+// Helper: Evaluates and automatically processes a user's 30-day cycle
+function processUserCycle(user, callback) {
+  if (!user.payment_method || !user.payment_details || !user.cycle_started_at) {
+    return callback(null, { processed: false, reason: 'NO_PAYMENT_METHOD' });
+  }
+
+  const cycleStart = parseUtc(user.cycle_started_at);
+  if (!cycleStart) {
+    return callback(null, { processed: false, reason: 'INVALID_CYCLE_DATE' });
+  }
+
+  const now = Date.now();
+  const elapsedMs = now - cycleStart.getTime();
+
+  // If 30 days have not passed yet, do nothing
+  if (elapsedMs < CYCLE_MS) {
+    return callback(null, { processed: false, reason: 'CYCLE_IN_PROGRESS' });
+  }
+
+  // 30 days have completed! Check balance
+  const balance = user.balance || 0;
+
+  if (balance < MIN_INVOICE_COINS) {
+    // Under 5,000 coins: Rollover for another 30-day collection cycle without generating invoice
+    db.run(
+      `UPDATE users SET cycle_started_at = CURRENT_TIMESTAMP WHERE id = ?`,
+      [user.id],
+      (err) => {
+        if (err) console.error('[Cycle Rollover Error]:', err);
+        return callback(null, { processed: true, action: 'ROLLOVER', balance });
       }
-      if (!user) return res.status(404).json({ error: 'User profile not found' });
-
-      db.get(
-        `SELECT * FROM new_withdrawals WHERE user_id = ? AND status = 'PENDING' ORDER BY id DESC LIMIT 1`,
-        [userId],
-        (pErr, pendingTx) => {
-          db.all("SELECT key, value FROM new_wallet_config", (cErr, configRows) => {
-            const configMap = {};
-            (configRows || []).forEach(r => { configMap[r.key] = r.value; });
-
-            const cycleDays = parseInt(configMap['cycle_days'] || '30', 10);
-            const cycleMs = cycleDays * ONE_DAY_MS;
-            const now = Date.now();
-
-            const joinDate = parseUtc(user.created_at) || new Date();
-            const lastWithdrawal = parseUtc(user.last_monthly_withdrawal_at);
-            const cycleBaseDate = lastWithdrawal ? lastWithdrawal : joinDate;
-            const cycleBaseTime = cycleBaseDate.getTime();
-            const nextEligibleTime = cycleBaseTime + cycleMs;
-
-            const msRemaining = Math.max(0, nextEligibleTime - now);
-            const daysRemaining = Math.ceil(msRemaining / ONE_DAY_MS);
-            const daysPassedInCycle = Math.min(cycleDays, Math.floor((now - cycleBaseTime) / ONE_DAY_MS));
-
-            const isCycleCompleted = now >= nextEligibleTime;
-            let canRedeem = isCycleCompleted && !pendingTx;
-            let lockReason = null;
-
-            if (pendingTx) {
-              canRedeem = false;
-              lockReason = 'PENDING_WITHDRAWAL_UNDER_REVIEW';
-            } else if (!isCycleCompleted) {
-              canRedeem = false;
-              lockReason = 'MONTHLY_CYCLE_IN_PROGRESS';
-            }
-
-            let tiers = [];
-            let paymentMethods = [];
-            let promotions = [];
-
-            try { tiers = JSON.parse(configMap['redemption_tiers'] || '[]'); } catch (_) {}
-            try { paymentMethods = JSON.parse(configMap['payment_methods'] || '[]'); } catch (_) {}
-            try { promotions = JSON.parse(configMap['promotional_offers'] || '[]'); } catch (_) {}
-
-            const userBalance = user.balance || 0;
-            const baseCardCost = (tiers.length > 0 && tiers[0].coins) ? tiers[0].coins : 100000;
-            const earnedCardCredits = Math.floor(userBalance / baseCardCost);
-            const progressRatio = Math.min(Math.max(daysPassedInCycle / cycleDays, 0.0), 1.0);
-
-            res.json({
-              success: true,
-              balance: userBalance,
-              weekly_coins: user.weekly_coins || 0,
-              cycle_days_total: cycleDays,
-              days_passed_in_cycle: daysPassedInCycle,
-              days_remaining: daysRemaining,
-              cycle_progress: progressRatio,
-              next_eligible_date: new Date(nextEligibleTime).toISOString(),
-              can_redeem: canRedeem,
-              lock_reason: lockReason,
-              has_pending: !!pendingTx,
-              pending_withdrawal: pendingTx || null,
-              earned_monthly_cards: earnedCardCredits,
-              available_redemption_slots: canRedeem ? 1 : 0,
-              tiers,
-              payment_methods: paymentMethods.filter(p => p.enabled !== false),
-              promotions,
-              explanation: {
-                title: configMap['redemption_explanation_title'] || 'Why does redemption take 1 month?',
-                body: configMap['redemption_explanation_body'] || '',
-                whatsapp_number: configMap['whatsapp_number'] || '+9779800000000',
-                whatsapp_message: configMap['whatsapp_default_msg'] || 'Hello Arena Games Support'
-              }
-            });
-          });
-        }
-      );
-    }
-  );
-});
-
-// ===========================================================================
-// 2. Submit Monthly Redemption Request
-// ===========================================================================
-router.post('/redeem', authenticateToken, (req, res) => {
-  const userId = req.user.id;
-  const { tier_id, payment_method, account_info } = req.body;
-
-  if (!tier_id || !payment_method || !account_info) {
-    return res.status(400).json({ error: 'Please select a tier, payment gateway, and provide account details.' });
+    );
+    return;
   }
 
-  const cleanAccount = String(account_info).trim();
-  if (cleanAccount.length < 5) {
-    return res.status(400).json({ error: 'Invalid account identifier or phone number.' });
-  }
+  // Balance >= 5,000: Convert entire balance to Rupees and generate Invoice
+  const coinsToConvert = balance;
+  const rupeeAmount = parseFloat((coinsToConvert / 100.0).toFixed(2)); // 1,000 coins = ₹10
+  const invoiceCode = generateInvoiceCode(user.id);
+  const displayName = user.username || user.full_name || `User #${user.id}`;
 
-  db.all("SELECT key, value FROM new_wallet_config", (cErr, configRows) => {
-    const config = {};
-    (configRows || []).forEach(r => { config[r.key] = r.value; });
+  db.serialize(() => {
+    db.run('BEGIN TRANSACTION');
 
-    let tiers = [];
-    try { tiers = JSON.parse(config['redemption_tiers'] || '[]'); } catch (_) {}
-    const matchedTier = tiers.find(t => t.id === tier_id);
-
-    if (!matchedTier) {
-      return res.status(400).json({ error: 'Selected redemption tier is no longer active.' });
-    }
-
-    db.get(
-      "SELECT id, balance, created_at, last_monthly_withdrawal_at, COALESCE(monthly_cycle_count, 0) as monthly_cycle_count FROM users WHERE id = ?",
-      [userId],
-      (uErr, user) => {
-        if (uErr || !user) return res.status(404).json({ error: 'User account not found.' });
-
-        const now = Date.now();
-        const cycleDays = parseInt(config['cycle_days'] || '30', 10);
-        const cycleMs = cycleDays * ONE_DAY_MS;
-
-        const joinDate = parseUtc(user.created_at) || new Date();
-        const lastWithdrawal = parseUtc(user.last_monthly_withdrawal_at);
-        const cycleBaseDate = lastWithdrawal ? lastWithdrawal : joinDate;
-        const nextEligibleTime = cycleBaseDate.getTime() + cycleMs;
-
-        if (now < nextEligibleTime) {
-          const daysLeft = Math.ceil((nextEligibleTime - now) / ONE_DAY_MS);
-          return res.status(403).json({
-            error: `Monthly cycle in progress. Your next redemption unlocks in ${daysLeft} day(s).`
-          });
+    // 1. Deduct all converted coins from user & reset cycle
+    db.run(
+      `UPDATE users 
+       SET balance = balance - ?, 
+           cycle_started_at = CURRENT_TIMESTAMP 
+       WHERE id = ? AND balance >= ?`,
+      [coinsToConvert, user.id, coinsToConvert],
+      function (updateErr) {
+        if (updateErr || this.changes === 0) {
+          db.run('ROLLBACK');
+          return callback(updateErr || new Error('Coin deduction failed or balance changed.'));
         }
 
-        if ((user.balance || 0) < matchedTier.coins) {
-          return res.status(400).json({
-            error: `Insufficient coins. You have ${(user.balance || 0).toLocaleString()} coins, but ${matchedTier.coins.toLocaleString()} are required.`
-          });
-        }
-
-        db.get(
-          "SELECT id FROM new_withdrawals WHERE user_id = ? AND status = 'PENDING'",
-          [userId],
-          (pErr, pending) => {
-            if (pending) {
-              return res.status(400).json({
-                error: 'You already have a monthly redemption pending verification. Please allow admin 2-3 business days.'
-              });
+        // 2. Insert invoice record
+        db.run(
+          `INSERT INTO invoices (
+            invoice_code, user_id, user_name, payment_method, 
+            payment_details, coin_amount, rupee_amount, status
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING')`,
+          [
+            invoiceCode,
+            user.id,
+            displayName,
+            user.payment_method,
+            user.payment_details,
+            coinsToConvert,
+            rupeeAmount
+          ],
+          function (invErr) {
+            if (invErr) {
+              db.run('ROLLBACK');
+              return callback(invErr);
             }
 
-            const nextCycleNum = (user.monthly_cycle_count || 0) + 1;
-
+            // 3. Log transaction audit record
             db.run(
-              `INSERT INTO new_withdrawals (
-                user_id, payment_method, account_info, tier_id, coin_amount, 
-                payout_amount, currency, bonus_note, status, cycle_number
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?)`,
-              [
-                userId,
-                payment_method,
-                cleanAccount,
-                matchedTier.id,
-                matchedTier.coins,
-                matchedTier.payout,
-                matchedTier.currency || 'NPR',
-                matchedTier.bonus || '',
-                nextCycleNum
-              ],
-              function (insertErr) {
-                if (insertErr) {
-                  return res.status(500).json({ error: 'Failed to record withdrawal: ' + insertErr.message });
-                }
+              `INSERT INTO transactions (user_id, type, amount, reference_id, created_at)
+               VALUES (?, 'INVOICE_GENERATED', ?, ?, CURRENT_TIMESTAMP)`,
+              [user.id, -coinsToConvert, invoiceCode],
+              (txErr) => {
+                if (txErr) console.error('[Invoice Tx Audit Error]:', txErr);
 
-                const newWithdrawalId = this.lastID;
-
-                db.run(
-                  `INSERT INTO transactions (user_id, type, amount, reference_id) 
-                   VALUES (?, 'MONTHLY_REDEEM_PENDING', 0, ?)`,
-                  [userId, `NEW_W_${newWithdrawalId}`]
-                );
-
-                res.json({
-                  success: true,
-                  message: `Successfully requested ${matchedTier.name} (₹${matchedTier.payout})! Our team will process your payout within 2-3 business days.`,
-                  withdrawal_id: newWithdrawalId,
-                  coins_reserved: matchedTier.coins,
-                  payout_amount: matchedTier.payout
+                db.run('COMMIT', (commitErr) => {
+                  if (commitErr) {
+                    db.run('ROLLBACK');
+                    return callback(commitErr);
+                  }
+                  console.log(`[Invoice Generated] ${invoiceCode} for User ${user.id}: ${coinsToConvert} coins -> ₹${rupeeAmount}`);
+                  return callback(null, {
+                    processed: true,
+                    action: 'INVOICE_GENERATED',
+                    invoiceCode,
+                    coinsConverted: coinsToConvert,
+                    rupeeAmount
+                  });
                 });
               }
             );
@@ -300,231 +174,255 @@ router.post('/redeem', authenticateToken, (req, res) => {
       }
     );
   });
+}
+
+// Background Cron: Automatically sweeps all users every 6 hours
+setInterval(() => {
+  db.all(
+    `SELECT id, username, full_name, balance, payment_method, payment_details, cycle_started_at 
+     FROM users 
+     WHERE payment_method IS NOT NULL AND cycle_started_at IS NOT NULL`,
+    (err, users) => {
+      if (err || !users) return;
+      users.forEach(u => processUserCycle(u, () => {}));
+    }
+  );
+}, 6 * 60 * 60 * 1000);
+
+// ===========================================================================
+// 1. User Wallet Status, Cycle Tracking & Auto-Generation Check
+// ===========================================================================
+router.get('/status', authenticateToken, (req, res) => {
+  const userId = req.user.id;
+
+  db.get(
+    `SELECT id, username, full_name, balance, payment_method, payment_details, cycle_started_at 
+     FROM users WHERE id = ?`,
+    [userId],
+    (err, user) => {
+      if (err || !user) return res.status(404).json({ error: 'User profile not found' });
+
+      // Run automatic cycle check on wallet view
+      processUserCycle(user, (pErr, cycleResult) => {
+        // Re-read user to get up-to-date balance and cycle after any invoice creation
+        db.get(
+          `SELECT id, username, full_name, balance, payment_method, payment_details, cycle_started_at 
+           FROM users WHERE id = ?`,
+          [userId],
+          (refErr, freshUser) => {
+            const u = freshUser || user;
+            const now = Date.now();
+            let daysPassed = 0;
+            let daysRemaining = CYCLE_DAYS;
+            let cycleProgress = 0.0;
+            let isCycleActive = false;
+
+            if (u.payment_method && u.payment_details && u.cycle_started_at) {
+              const start = parseUtc(u.cycle_started_at);
+              if (start) {
+                isCycleActive = true;
+                const elapsedMs = Math.max(0, now - start.getTime());
+                daysPassed = Math.min(CYCLE_DAYS, Math.floor(elapsedMs / (24 * 60 * 60 * 1000)));
+                daysRemaining = Math.max(0, CYCLE_DAYS - daysPassed);
+                cycleProgress = Math.min(1.0, daysPassed / CYCLE_DAYS);
+              }
+            }
+
+            res.json({
+              success: true,
+              balance: u.balance || 0,
+              conversion_rate: { coins: 1000, rupees: 10 },
+              min_required_coins: MIN_INVOICE_COINS,
+              has_payment_method: !!(u.payment_method && u.payment_details),
+              payment_method: u.payment_method || null,
+              payment_details: u.payment_details || null,
+              cycle_days_total: CYCLE_DAYS,
+              days_passed: daysPassed,
+              days_remaining: daysRemaining,
+              cycle_progress: cycleProgress,
+              is_cycle_active: isCycleActive,
+              auto_generated_event: cycleResult?.action === 'INVOICE_GENERATED' ? cycleResult : null
+            });
+          }
+        );
+      });
+    }
+  );
 });
 
 // ===========================================================================
-// 3. User Redemption History
+// 2. Set / Update Payment Method (Starts 30-Day Cycle Automatically)
 // ===========================================================================
-router.get('/history', authenticateToken, (req, res) => {
+router.post('/payment-method', authenticateToken, (req, res) => {
+  const userId = req.user.id;
+  const { payment_method, payment_details } = req.body;
+
+  const validMethods = ['GOOGLE_PLAY', 'ESEWA', 'PAYPAL'];
+  if (!validMethods.includes(payment_method)) {
+    return res.status(400).json({ error: 'Invalid payment method. Choose Google Play, eSewa, or PayPal.' });
+  }
+
+  const cleanDetails = String(payment_details || '').trim();
+  if (cleanDetails.length < 5) {
+    return res.status(400).json({ error: 'Please enter valid payment details or account number.' });
+  }
+
+  if (payment_method === 'GOOGLE_PLAY' || payment_method === 'PAYPAL') {
+    if (!cleanDetails.includes('@') || !cleanDetails.includes('.')) {
+      return res.status(400).json({ error: 'Please enter a valid email address.' });
+    }
+  } else if (payment_method === 'ESEWA') {
+    if (!/^(98|97)\d{8}$/.test(cleanDetails)) {
+      return res.status(400).json({ error: 'Please enter a valid 10-digit eSewa mobile number.' });
+    }
+  }
+
+  // Update payment info and start cycle if not already started
+  db.get(`SELECT cycle_started_at FROM users WHERE id = ?`, [userId], (err, row) => {
+    const cycleQuery = row?.cycle_started_at
+      ? `UPDATE users SET payment_method = ?, payment_details = ? WHERE id = ?`
+      : `UPDATE users SET payment_method = ?, payment_details = ?, cycle_started_at = CURRENT_TIMESTAMP WHERE id = ?`;
+
+    db.run(cycleQuery, [payment_method, cleanDetails, userId], (upErr) => {
+      if (upErr) return res.status(500).json({ error: 'Failed to update payment method.' });
+
+      res.json({
+        success: true,
+        message: 'Payment method saved! Your 30-day collection period is active.',
+        payment_method,
+        payment_details: cleanDetails
+      });
+    });
+  });
+});
+
+// ===========================================================================
+// 3. User Invoice List & Recent Coin Activity
+// ===========================================================================
+router.get('/invoices', authenticateToken, (req, res) => {
   db.all(
-    `SELECT * FROM new_withdrawals WHERE user_id = ? ORDER BY id DESC LIMIT 50`,
+    `SELECT * FROM invoices WHERE user_id = ? ORDER BY id DESC LIMIT 50`,
     [req.user.id],
     (err, rows) => {
-      if (err) return res.status(500).json({ error: 'Failed to fetch history' });
+      if (err) return res.status(500).json({ error: 'Failed to fetch invoices.' });
+      res.json(rows || []);
+    }
+  );
+});
+
+router.get('/activities', authenticateToken, (req, res) => {
+  db.all(
+    `SELECT id, type, amount, reference_id, created_at 
+     FROM transactions 
+     WHERE user_id = ? 
+     ORDER BY id DESC LIMIT 100`,
+    [req.user.id],
+    (err, rows) => {
+      if (err) return res.status(500).json({ error: 'Failed to fetch activities.' });
       res.json(rows || []);
     }
   );
 });
 
 // ===========================================================================
-// 4. ADMIN APIs
+// 4. ADMIN INVOICE MANAGEMENT (Focused exclusively on invoices)
 // ===========================================================================
 
-// Admin Stats
+// Admin: Get Invoices with category filter (ALL, PENDING, APPROVED, REJECTED)
+router.get('/admin/invoices', (req, res) => {
+  const status = (req.query.status || 'ALL').toUpperCase();
+  const search = (req.query.q || '').trim();
+
+  let sql = `SELECT * FROM invoices WHERE 1=1`;
+  const params = [];
+
+  if (status !== 'ALL') {
+    sql += ` AND status = ?`;
+    params.push(status);
+  }
+
+  if (search) {
+    sql += ` AND (invoice_code LIKE ? OR user_name LIKE ? OR payment_details LIKE ? OR user_id = ?)`;
+    params.push(`%${search}%`, `%${search}%`, `%${search}%`, search);
+  }
+
+  sql += ` ORDER BY id DESC LIMIT 200`;
+
+  db.all(sql, params, (err, rows) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json(rows || []);
+  });
+});
+
+// Admin: Approve Invoice
+router.post('/admin/invoices/:id/approve', (req, res) => {
+  const invoiceId = req.params.id;
+  const adminName = req.body.admin_name || 'Admin';
+
+  db.get(`SELECT * FROM invoices WHERE id = ?`, [invoiceId], (err, inv) => {
+    if (err || !inv) return res.status(404).json({ error: 'Invoice not found.' });
+    if (inv.status !== 'PENDING') {
+      return res.status(400).json({ error: `Invoice is already ${inv.status}.` });
+    }
+
+    const now = new Date().toISOString();
+    db.run(
+      `UPDATE invoices 
+       SET status = 'APPROVED', processed_at = ?, processed_by = ? 
+       WHERE id = ?`,
+      [now, adminName, invoiceId],
+      (uErr) => {
+        if (uErr) return res.status(500).json({ error: uErr.message });
+        res.json({ success: true, message: `Invoice ${inv.invoice_code} has been marked as APPROVED!` });
+      }
+    );
+  });
+});
+
+// Admin: Reject Invoice
+router.post('/admin/invoices/:id/reject', (req, res) => {
+  const invoiceId = req.params.id;
+  const reason = (req.body.reason || 'Payment details rejected').trim();
+  const adminName = req.body.admin_name || 'Admin';
+
+  db.get(`SELECT * FROM invoices WHERE id = ?`, [invoiceId], (err, inv) => {
+    if (err || !inv) return res.status(404).json({ error: 'Invoice not found.' });
+    if (inv.status !== 'PENDING') {
+      return res.status(400).json({ error: `Invoice is already ${inv.status}.` });
+    }
+
+    const now = new Date().toISOString();
+    db.run(
+      `UPDATE invoices 
+       SET status = 'REJECTED', rejection_reason = ?, processed_at = ?, processed_by = ? 
+       WHERE id = ?`,
+      [reason, now, adminName, invoiceId],
+      (uErr) => {
+        if (uErr) return res.status(500).json({ error: uErr.message });
+        res.json({ success: true, message: `Invoice ${inv.invoice_code} has been REJECTED.` });
+      }
+    );
+  });
+});
+
+// Admin: Summary metrics
 router.get('/admin/overview', (req, res) => {
   db.serialize(() => {
-    db.get("SELECT COUNT(*) as total_users FROM users", (e1, r1) => {
-      db.get("SELECT COUNT(*) as new_users_7d FROM users WHERE datetime(created_at) >= datetime('now', '-7 days')", (e2, r2) => {
-        db.get("SELECT COUNT(*) as old_users_30d FROM users WHERE datetime(created_at) <= datetime('now', '-30 days')", (e3, r3) => {
-          db.get("SELECT COUNT(*) as pending_count, COALESCE(SUM(payout_amount), 0) as pending_payout FROM new_withdrawals WHERE status = 'PENDING'", (e4, r4) => {
-            db.get("SELECT COUNT(*) as approved_count, COALESCE(SUM(payout_amount), 0) as approved_payout FROM new_withdrawals WHERE status = 'APPROVED'", (e5, r5) => {
-              res.json({
-                total_users: r1?.total_users || 0,
-                new_users_7d: r2?.new_users_7d || 0,
-                old_users_30d: r3?.old_users_30d || 0,
-                pending_count: r4?.pending_count || 0,
-                pending_payout: r4?.pending_payout || 0,
-                approved_count: r5?.approved_count || 0,
-                approved_payout: r5?.approved_payout || 0,
-              });
-            });
+    db.get(`SELECT COUNT(*) as pending_count, COALESCE(SUM(rupee_amount), 0) as pending_rupees FROM invoices WHERE status = 'PENDING'`, (e1, r1) => {
+      db.get(`SELECT COUNT(*) as approved_count, COALESCE(SUM(rupee_amount), 0) as approved_rupees FROM invoices WHERE status = 'APPROVED'`, (e2, r2) => {
+        db.get(`SELECT COUNT(*) as rejected_count FROM invoices WHERE status = 'REJECTED'`, (e3, r3) => {
+          res.json({
+            pending_count: r1?.pending_count || 0,
+            pending_rupees: r1?.pending_rupees || 0,
+            approved_count: r2?.approved_count || 0,
+            approved_rupees: r2?.approved_rupees || 0,
+            rejected_count: r3?.rejected_count || 0,
+            total_invoices: (r1?.pending_count || 0) + (r2?.approved_count || 0) + (r3?.rejected_count || 0)
           });
         });
       });
     });
   });
-});
-
-// Admin: Query Users
-router.get('/admin/users', (req, res) => {
-  const query = (req.query.q || '').trim();
-  let sql = `
-    SELECT u.id, u.username, u.email, u.balance, u.created_at, 
-           u.last_monthly_withdrawal_at, COALESCE(u.monthly_cycle_count, 0) as monthly_cycle_count,
-           (SELECT COUNT(*) FROM new_withdrawals WHERE user_id = u.id AND status = 'PENDING') as has_pending
-    FROM users u
-  `;
-  const params = [];
-
-  if (query) {
-    sql += ` WHERE u.id LIKE ? OR u.username LIKE ? OR u.email LIKE ?`;
-    params.push(`%${query}%`, `%${query}%`, `%${query}%`);
-  }
-
-  sql += ` ORDER BY u.id DESC LIMIT 100`;
-
-  db.all(sql, params, (err, users) => {
-    if (err) {
-      console.error('[Admin Users Error]:', err);
-      return res.status(500).json({ error: err.message });
-    }
-    res.json(users || []);
-  });
-});
-
-// Admin: View Redemptions (Uses safe LEFT JOIN)
-router.get('/admin/redemptions', (req, res) => {
-  const status = req.query.status || 'ALL';
-  let sql = `
-    SELECT w.*, COALESCE(u.username, 'User #' || w.user_id) as username, u.email, u.balance as user_current_balance
-    FROM new_withdrawals w
-    LEFT JOIN users u ON w.user_id = u.id
-  `;
-  const params = [];
-
-  if (status !== 'ALL') {
-    sql += ` WHERE w.status = ?`;
-    params.push(status);
-  }
-
-  sql += ` ORDER BY w.id DESC LIMIT 200`;
-
-  db.all(sql, params, (err, rows) => {
-    if (err) {
-      console.error('[Admin Redemptions Error]:', err);
-      return res.status(500).json({ error: err.message });
-    }
-    res.json(rows || []);
-  });
-});
-
-// Admin: Approve Monthly Withdrawal
-router.post('/admin/approve', (req, res) => {
-  const { withdrawal_id, admin_note } = req.body;
-  if (!withdrawal_id) return res.status(400).json({ error: 'withdrawal_id required' });
-
-  db.get("SELECT * FROM new_withdrawals WHERE id = ?", [withdrawal_id], (err, withdrawal) => {
-    if (err || !withdrawal) return res.status(404).json({ error: 'Withdrawal not found' });
-    if (withdrawal.status !== 'PENDING') {
-      return res.status(400).json({ error: `Withdrawal already resolved as ${withdrawal.status}` });
-    }
-
-    db.get("SELECT balance FROM users WHERE id = ?", [withdrawal.user_id], (uErr, user) => {
-      if (uErr || !user) return res.status(404).json({ error: 'User not found' });
-      if ((user.balance || 0) < withdrawal.coin_amount) {
-        return res.status(400).json({
-          error: `User has only ${user.balance || 0} coins, but request requires ${withdrawal.coin_amount} coins.`
-        });
-      }
-
-      const nowIso = new Date().toISOString();
-
-      db.serialize(() => {
-        db.run('BEGIN TRANSACTION');
-
-        db.run(
-          `UPDATE users 
-           SET balance = balance - ?, 
-               last_monthly_withdrawal_at = ?, 
-               monthly_cycle_count = COALESCE(monthly_cycle_count, 0) + 1 
-           WHERE id = ?`,
-          [withdrawal.coin_amount, nowIso, withdrawal.user_id]
-        );
-
-        db.run(
-          `UPDATE new_withdrawals 
-           SET status = 'APPROVED', processed_at = ?, processed_by = ? 
-           WHERE id = ?`,
-          [nowIso, admin_note || 'Admin Master', withdrawal_id]
-        );
-
-        db.run(
-          `INSERT INTO transactions (user_id, type, amount, reference_id) 
-           VALUES (?, 'MONTHLY_REDEEM_APPROVED', ?, ?)`,
-          [withdrawal.user_id, -withdrawal.coin_amount, `NEW_W_APP_${withdrawal_id}`]
-        );
-
-        db.run('COMMIT', (commitErr) => {
-          if (commitErr) {
-            db.run('ROLLBACK');
-            return res.status(500).json({ error: 'Transaction failed: ' + commitErr.message });
-          }
-          res.json({ success: true, message: `Withdrawal #${withdrawal_id} approved and coins deducted successfully!` });
-        });
-      });
-    });
-  });
-});
-
-// Admin: Reject Monthly Withdrawal
-router.post('/admin/reject', (req, res) => {
-  const { withdrawal_id, reason } = req.body;
-  if (!withdrawal_id || !reason) {
-    return res.status(400).json({ error: 'withdrawal_id and rejection reason are required.' });
-  }
-
-  db.get("SELECT * FROM new_withdrawals WHERE id = ?", [withdrawal_id], (err, withdrawal) => {
-    if (err || !withdrawal) return res.status(404).json({ error: 'Withdrawal not found' });
-    if (withdrawal.status !== 'PENDING') {
-      return res.status(400).json({ error: `Withdrawal already resolved as ${withdrawal.status}` });
-    }
-
-    const nowIso = new Date().toISOString();
-    db.serialize(() => {
-      db.run(
-        `UPDATE new_withdrawals 
-         SET status = 'REJECTED', rejection_reason = ?, processed_at = ? 
-         WHERE id = ?`,
-        [reason, nowIso, withdrawal_id],
-        (updateErr) => {
-          if (updateErr) return res.status(500).json({ error: updateErr.message });
-
-          db.run(
-            `INSERT INTO transactions (user_id, type, amount, reference_id) 
-             VALUES (?, 'MONTHLY_REDEEM_REJECTED', 0, ?)`,
-            [withdrawal.user_id, `NEW_W_REJ_${withdrawal_id}`]
-          );
-
-          res.json({ success: true, message: `Withdrawal #${withdrawal_id} rejected.` });
-        }
-      );
-    });
-  });
-});
-
-// Admin: Get Configurations
-router.get('/admin/config', (req, res) => {
-  db.all("SELECT key, value FROM new_wallet_config", (err, rows) => {
-    if (err) return res.status(500).json({ error: err.message });
-    const configMap = {};
-    (rows || []).forEach(r => {
-      try {
-        configMap[r.key] = JSON.parse(r.value);
-      } catch (_) {
-        configMap[r.key] = r.value;
-      }
-    });
-    res.json(configMap);
-  });
-});
-
-// Admin: Update Configurations
-router.post('/admin/config', (req, res) => {
-  const { key, value } = req.body;
-  if (!key || value === undefined) {
-    return res.status(400).json({ error: 'Both key and value are required.' });
-  }
-
-  const strVal = typeof value === 'object' ? JSON.stringify(value) : String(value);
-
-  db.run(
-    "INSERT INTO new_wallet_config (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = ?",
-    [key, strVal, strVal],
-    (err) => {
-      if (err) return res.status(500).json({ error: err.message });
-      res.json({ success: true, message: `Configuration '${key}' updated successfully.` });
-    }
-  );
 });
 
 module.exports = router;
