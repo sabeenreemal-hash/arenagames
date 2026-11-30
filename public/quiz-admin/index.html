@@ -3,400 +3,228 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Arena Games — Quiz & Earn Center</title>
+  <title>Arena Games • 30-Day Invoice Management</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { background: #0c0f1d; color: #f1f3f9; padding: 24px; }
-    .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1f274a; padding-bottom: 16px; margin-bottom: 24px; }
-    h1 { font-size: 24px; font-weight: 700; color: #ffb703; }
-    .tabs { display: flex; gap: 12px; margin-bottom: 24px; }
-    .tab-btn { background: #161b33; border: 1px solid #2a3463; color: #a0aec0; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-weight: 600; }
-    .tab-btn.active { background: #3a86ff; color: #fff; border-color: #3a86ff; }
-    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 24px; }
-    .stat-card { background: #161b33; padding: 16px; border-radius: 12px; border: 1px solid #252e56; }
-    .stat-card h3 { font-size: 13px; color: #8e9bb0; margin-bottom: 8px; text-transform: uppercase; }
-    .stat-card p { font-size: 24px; font-weight: 700; color: #fff; }
-    .filters { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; background: #161b33; padding: 12px; border-radius: 8px; }
-    select, input, button { background: #0c0f1d; border: 1px solid #2e3a6b; color: #fff; padding: 8px 14px; border-radius: 6px; }
-    table { width: 100%; border-collapse: collapse; background: #161b33; border-radius: 8px; overflow: hidden; margin-top: 12px; }
-    th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid #21294e; font-size: 14px; }
-    th { background: #1c2344; color: #8ea1c1; }
-    .badge { padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; }
-    .badge-PENDING { background: #ffb703; color: #000; }
-    .badge-APPROVED { background: #06d6a0; color: #000; }
-    .badge-REJECTED { background: #ef476f; color: #fff; }
-    .btn-approve { background: #06d6a0; color: #000; border: none; padding: 6px 12px; font-weight: bold; cursor: pointer; border-radius: 4px; }
-    .btn-reject { background: #ef476f; color: #fff; border: none; padding: 6px 12px; font-weight: bold; cursor: pointer; border-radius: 4px; }
-    .btn-delete { background: #551a28; color: #ff859e; border: 1px solid #ef476f; padding: 4px 8px; border-radius: 4px; cursor: pointer; }
-    .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); align-items: center; justify-content: center; z-index: 999; }
-    .modal-content { background: #161b33; padding: 24px; border-radius: 12px; max-width: 480px; width: 90%; }
-    .ans-match { color: #06d6a0; font-weight: bold; }
-    .ans-mismatch { color: #ef476f; font-weight: bold; }
+    body { background-color: #0b0d14; color: #e1e7ec; font-family: 'Segoe UI', sans-serif; }
+    .card { background-color: #121624; border: 1px solid #1f263b; border-radius: 12px; }
+    .stat-badge { font-size: 1.8rem; font-weight: 900; }
+    .badge-approved { background-color: rgba(0, 230, 118, 0.18); color: #00e676; border: 1px solid #00e676; }
+    .badge-pending { background-color: rgba(255, 193, 7, 0.18); color: #ffc107; border: 1px solid #ffc107; }
+    .badge-rejected { background-color: rgba(255, 82, 82, 0.18); color: #ff5252; border: 1px solid #ff5252; }
+    .table-dark { --bs-table-bg: #121624; --bs-table-border-color: #1f263b; }
+    .btn-neon { background-color: #00e676; color: #000; font-weight: 700; }
+    .btn-neon:hover { background-color: #00c853; color: #000; }
   </style>
 </head>
-<body>
-
-  <div class="header">
-    <h1>Arena Games — Quiz & Earn Center</h1>
-    <div style="font-size: 14px; color: #8e9bb0;">3-Admin Assignment: Ruby • Subash • Sabeen</div>
-  </div>
-
-  <div class="tabs">
-    <button class="tab-btn active" onclick="switchTab('dashboard')">Overview & Metrics</button>
-    <button class="tab-btn" onclick="switchTab('submissions')">Question 26 Review Queue</button>
-    <button class="tab-btn" onclick="switchTab('q26Pool')">26th Quiz Questions</button>
-    <button class="tab-btn" onclick="switchTab('qPool')">Questions 1–25 Pool</button>
-  </div>
-
-  <!-- TAB 1: METRICS -->
-  <div id="tab-dashboard">
-    <div class="stats-grid">
-      <div class="stat-card"><h3>Total Sessions</h3><p id="stSessions">0</p></div>
-      <div class="stat-card"><h3>Type A Sessions</h3><p id="stTypeA">0</p></div>
-      <div class="stat-card"><h3>Type B Sessions</h3><p id="stTypeB">0</p></div>
-      <div class="stat-card"><h3>Q26 Submissions</h3><p id="stSubmitted">0</p></div>
-      <div class="stat-card"><h3>Pending Review</h3><p id="stPending" style="color:#ffb703;">0</p></div>
-      <div class="stat-card"><h3>Approved</h3><p id="stApproved" style="color:#06d6a0;">0</p></div>
-      <div class="stat-card"><h3>Rejected</h3><p id="stRejected" style="color:#ef476f;">0</p></div>
-      <div class="stat-card"><h3>Coins Distributed</h3><p id="stCoins" style="color:#ffd166;">0</p></div>
-    </div>
-  </div>
-
-  <!-- TAB 2: REVIEW QUEUE -->
-  <div id="tab-submissions" style="display:none;">
-    <div class="filters">
-      <label>Assigned Admin:</label>
-      <select id="filterAdmin" onchange="loadSubmissions()">
-        <option value="ALL">All Reviewers</option>
-        <option value="Ruby">Ruby</option>
-        <option value="Subash">Subash</option>
-        <option value="Sabeen">Sabeen</option>
-      </select>
-
-      <label style="margin-left:16px;">Status:</label>
-      <select id="filterStatus" onchange="loadSubmissions()">
-        <option value="ALL">All Statuses</option>
-        <option value="PENDING" selected>PENDING</option>
-        <option value="APPROVED">APPROVED</option>
-        <option value="REJECTED">REJECTED</option>
-      </select>
-      <button style="margin-left: auto;" onclick="loadSubmissions()">Refresh</button>
-    </div>
-
-    <table>
-      <thead>
-        <tr>
-          <th>ID</th>
-          <th>User</th>
-          <th>Type</th>
-          <th>Question 26</th>
-          <th>User Answer</th>
-          <th>Correct Answer</th>
-          <th>Admin</th>
-          <th>Status</th>
-          <th>Actions</th>
-        </tr>
-      </thead>
-      <tbody id="subTable"></tbody>
-    </table>
-  </div>
-
-  <!-- TAB 3: 26th QUIZ QUESTIONS POOL -->
-  <div id="tab-q26Pool" style="display:none;">
-    <div class="stat-card" style="margin-bottom:20px;">
-      <h3 style="color:#ffb703; font-size:16px; margin-bottom:12px;">Add Question for Quiz 26</h3>
-      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
-        <input type="text" id="q26Text" placeholder="Question Text (e.g. What is the capital of Nepal?)" style="grid-column: span 2;" />
-        <input type="text" id="q26A" placeholder="Option A" />
-        <input type="text" id="q26B" placeholder="Option B" />
-        <input type="text" id="q26C" placeholder="Option C" />
-        <input type="text" id="q26D" placeholder="Option D" />
-        <select id="q26Correct">
-          <option value="A">Correct: Option A</option>
-          <option value="B">Correct: Option B</option>
-          <option value="C">Correct: Option C</option>
-          <option value="D">Correct: Option D</option>
-        </select>
-        <select id="q26Type">
-          <option value="ALL">For Both Type A & B</option>
-          <option value="TYPE_A">Type A Only (100 Coins)</option>
-          <option value="TYPE_B">Type B Only (50 Coins)</option>
-        </select>
+<body class="p-4">
+  <div class="container-fluid">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4 pb-2 border-bottom border-secondary">
+      <div>
+        <h2 class="fw-bold mb-0 text-white"><i class="bi bi-receipt-cutoff text-success me-2"></i>Invoice Management Portal</h2>
+        <small class="text-secondary">30-Day Auto-Generated Invoices (1,000 Coins = ₹10)</small>
       </div>
-      <button onclick="saveQuestion26()" style="margin-top:14px; background:#06d6a0; color:#000; font-weight:bold; cursor:pointer;">
-        + Add Question 26 to Pool
-      </button>
-    </div>
-
-    <table>
-      <thead>
-        <tr>
-          <th>ID</th>
-          <th>Type</th>
-          <th>Question</th>
-          <th>Options</th>
-          <th>Correct</th>
-          <th>Reward</th>
-          <th>Action</th>
-        </tr>
-      </thead>
-      <tbody id="q26Table"></tbody>
-    </table>
-  </div>
-
-  <!-- TAB 4: STANDARD QUESTIONS (1-25) POOL -->
-  <div id="tab-qPool" style="display:none;">
-    <div class="stat-card" style="margin-bottom:20px;">
-      <h3 style="color:#3a86ff; font-size:16px; margin-bottom:12px;">Add Standard Question (1–25)</h3>
-      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
-        <input type="text" id="qText" placeholder="Question Text" style="grid-column: span 2;" />
-        <input type="text" id="qA" placeholder="Option A" />
-        <input type="text" id="qB" placeholder="Option B" />
-        <input type="text" id="qC" placeholder="Option C" />
-        <input type="text" id="qD" placeholder="Option D" />
-        <select id="qCorrect">
-          <option value="A">Correct: A</option>
-          <option value="B">Correct: B</option>
-          <option value="C">Correct: C</option>
-          <option value="D">Correct: D</option>
-        </select>
-        <select id="qCategory">
-          <option value="MATH">Math</option>
-          <option value="MATCH">Number Match</option>
-          <option value="GK">General Knowledge</option>
-        </select>
+      <div>
+        <button class="btn btn-outline-light btn-sm me-2" onclick="loadAll()"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+        <span class="badge bg-success py-2 px-3" id="system-status-badge">System Online</span>
       </div>
-      <button onclick="saveStandardQuestion()" style="margin-top:14px; background:#3a86ff; color:#fff; font-weight:bold; cursor:pointer;">
-        + Add to Questions 1-25 Pool
-      </button>
     </div>
 
-    <table>
-      <thead>
-        <tr>
-          <th>ID</th>
-          <th>Category</th>
-          <th>Question</th>
-          <th>Correct</th>
-          <th>Action</th>
-        </tr>
-      </thead>
-      <tbody id="qTable"></tbody>
-    </table>
-  </div>
+    <!-- Summary Metrics -->
+    <div class="row g-3 mb-4">
+      <div class="col-md-3">
+        <div class="card p-3 border-warning">
+          <span class="text-warning small fw-bold">PENDING INVOICES</span>
+          <div class="stat-badge text-warning" id="stat-pending-count">-</div>
+          <small class="text-muted" id="stat-pending-rupees">₹0.00 to payout</small>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="card p-3 border-success">
+          <span class="text-success small fw-bold">APPROVED INVOICES</span>
+          <div class="stat-badge text-success" id="stat-approved-count">-</div>
+          <small class="text-muted" id="stat-approved-rupees">₹0.00 settled</small>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="card p-3 border-danger">
+          <span class="text-danger small fw-bold">REJECTED INVOICES</span>
+          <div class="stat-badge text-danger" id="stat-rejected-count">-</div>
+          <small class="text-muted">Declined / invalid</small>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="card p-3">
+          <span class="text-secondary small fw-bold">TOTAL GENERATED</span>
+          <div class="stat-badge text-white" id="stat-total-invoices">-</div>
+          <small class="text-muted">Lifetime invoice history</small>
+        </div>
+      </div>
+    </div>
 
-  <!-- REJECTION MODAL -->
-  <div class="modal" id="rejectModal">
-    <div class="modal-content">
-      <h3 style="margin-bottom:12px; color:#ef476f;">Reject Answer</h3>
-      <p style="font-size:13px; color:#a0aec0; margin-bottom:12px;">The user will be notified of this reason and can immediately re-apply.</p>
-      <textarea id="rejectReason" style="width:100%; height:80px; margin-bottom:16px; background:#0c0f1d; color:#fff; padding:8px; border-radius:6px; border:1px solid #2e3a6b;" placeholder="Incorrect answer. Please re-apply..."></textarea>
-      <div style="display:flex; justify-content:flex-end; gap:8px;">
-        <button onclick="closeModal()">Cancel</button>
-        <button class="btn-reject" onclick="confirmReject()">Confirm Rejection</button>
+    <!-- Filter Bar -->
+    <div class="card p-3 mb-4">
+      <div class="row g-2 align-items-center">
+        <div class="col-md-3">
+          <select class="form-select bg-dark text-white border-secondary" id="filterStatus" onchange="loadInvoices()">
+            <option value="ALL">All Invoices</option>
+            <option value="PENDING" selected>Pending Review</option>
+            <option value="APPROVED">Approved Invoices</option>
+            <option value="REJECTED">Rejected Invoices</option>
+          </select>
+        </div>
+        <div class="col-md-6">
+          <input type="text" id="searchInput" class="form-control bg-dark text-white border-secondary" placeholder="Search by Invoice ID, User Name, Account info...">
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+          <button class="btn btn-neon flex-grow-1" onclick="loadInvoices()"><i class="bi bi-search me-1"></i> Search</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Invoices Table -->
+    <div class="card">
+      <div class="table-responsive">
+        <table class="table table-dark table-hover mb-0 align-middle">
+          <thead>
+            <tr>
+              <th>Invoice Code</th>
+              <th>User</th>
+              <th>Payment Method</th>
+              <th>Payment Details</th>
+              <th>Coins Converted</th>
+              <th>Payout Amount</th>
+              <th>Date Generated</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="invoice-table-body">
+            <tr><td colspan="9" class="text-center py-4 text-secondary">Loading invoices...</td></tr>
+          </tbody>
+        </table>
       </div>
     </div>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
   <script>
-    let currentSubId = null;
+    const API = '/api/newwallet';
 
-    function switchTab(name) {
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      event.target.classList.add('active');
-      document.getElementById('tab-dashboard').style.display = name === 'dashboard' ? 'block' : 'none';
-      document.getElementById('tab-submissions').style.display = name === 'submissions' ? 'block' : 'none';
-      document.getElementById('tab-q26Pool').style.display = name === 'q26Pool' ? 'block' : 'none';
-      document.getElementById('tab-qPool').style.display = name === 'qPool' ? 'block' : 'none';
-
-      if (name === 'dashboard') loadStats();
-      if (name === 'submissions') loadSubmissions();
-      if (name === 'q26Pool') loadQ26Pool();
-      if (name === 'qPool') loadQPool();
+    function loadAll() {
+      loadOverview();
+      loadInvoices();
     }
 
-    async function loadStats() {
-      const res = await fetch('/api/admin/quiz/stats');
-      const data = await res.json();
-      document.getElementById('stSessions').innerText = data.totalSessions || 0;
-      document.getElementById('stTypeA').innerText = data.totalTypeA || 0;
-      document.getElementById('stTypeB').innerText = data.totalTypeB || 0;
-      document.getElementById('stSubmitted').innerText = data.totalSubmittedTasks || 0;
-      document.getElementById('stPending').innerText = data.pendingTasks || 0;
-      document.getElementById('stApproved').innerText = data.approvedTasks || 0;
-      document.getElementById('stRejected').innerText = data.rejectedTasks || 0;
-      document.getElementById('stCoins').innerText = (data.totalCoinsDistributed || 0).toLocaleString();
+    async function loadOverview() {
+      try {
+        const res = await fetch(`${API}/admin/overview`);
+        if (!res.ok) return;
+        const d = await res.json();
+        document.getElementById('stat-pending-count').innerText = d.pending_count || 0;
+        document.getElementById('stat-pending-rupees').innerText = `₹${(d.pending_rupees || 0).toLocaleString()} to payout`;
+        document.getElementById('stat-approved-count').innerText = d.approved_count || 0;
+        document.getElementById('stat-approved-rupees').innerText = `₹${(d.approved_rupees || 0).toLocaleString()} settled`;
+        document.getElementById('stat-rejected-count').innerText = d.rejected_count || 0;
+        document.getElementById('stat-total-invoices').innerText = d.total_invoices || 0;
+      } catch (e) {
+        console.error(e);
+      }
     }
 
-    async function loadSubmissions() {
-      const admin = document.getElementById('filterAdmin').value;
+    async function loadInvoices() {
       const status = document.getElementById('filterStatus').value;
-      const res = await fetch(`/api/admin/quiz/submissions?admin=${admin}&status=${status}`);
-      const data = await res.json();
-      const tbody = document.getElementById('subTable');
-      tbody.innerHTML = '';
+      const q = document.getElementById('searchInput').value.trim();
+      const tbody = document.getElementById('invoice-table-body');
+      tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4 text-secondary">Fetching invoices...</td></tr>';
 
-      data.forEach(sub => {
-        const isMatch = sub.correct_option && sub.selected_option === sub.correct_option;
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-          <td>#${sub.id}</td>
-          <td><strong>${sub.username}</strong></td>
-          <td>${sub.quiz_type}</td>
-          <td>${sub.question_text || 'Q26 Question'}</td>
-          <td><span class="${isMatch ? 'ans-match' : 'ans-mismatch'}">Option ${sub.selected_option}</span></td>
-          <td><span class="ans-match">Option ${sub.correct_option || 'N/A'}</span></td>
-          <td><span style="color:#3a86ff; font-weight:bold;">${sub.assigned_admin}</span></td>
-          <td><span class="badge badge-${sub.status}">${sub.status}</span></td>
-          <td>
-            ${sub.status === 'PENDING' ? `
-              <button class="btn-approve" onclick="approveSub(${sub.id})">Approve</button>
-              <button class="btn-reject" onclick="openRejectModal(${sub.id})">Reject</button>
-            ` : '-'}
-          </td>
-        `;
-        tbody.appendChild(tr);
-      });
-    }
+      try {
+        const res = await fetch(`${API}/admin/invoices?status=${status}&q=${encodeURIComponent(q)}`);
+        const rows = await res.json();
 
-    async function approveSub(id) {
-      const reviewer = document.getElementById('filterAdmin').value === 'ALL' ? 'Ruby' : document.getElementById('filterAdmin').value;
-      const res = await fetch(`/api/admin/quiz/submissions/${id}/approve`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reviewer })
-      });
-      const data = await res.json();
-      if (data.success) {
-        alert(data.message);
-        loadSubmissions();
+        if (!res.ok || !Array.isArray(rows)) {
+          tbody.innerHTML = `<tr><td colspan="9" class="text-danger text-center py-4">Error: ${rows.error || 'Server error'}</td></tr>`;
+          return;
+        }
+
+        if (rows.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4 text-secondary">No invoices found.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = rows.map(r => {
+          const isPending = r.status === 'PENDING';
+          const badgeClass = r.status === 'APPROVED' ? 'badge-approved' : (r.status === 'REJECTED' ? 'badge-rejected' : 'badge-pending');
+          const methodIcon = r.payment_method === 'GOOGLE_PLAY' ? '🎁 Google Play' : (r.payment_method === 'PAYPAL' ? '🅿️ PayPal' : '🟢 eSewa');
+
+          return `
+            <tr>
+              <td><code>${r.invoice_code}</code></td>
+              <td>
+                <div class="fw-bold">${r.user_name || 'Player'}</div>
+                <small class="text-secondary">UID: #${r.user_id}</small>
+              </td>
+              <td><span class="badge bg-secondary">${methodIcon}</span></td>
+              <td><code>${r.payment_details}</code></td>
+              <td><strong class="text-warning">${(r.coin_amount || 0).toLocaleString()} 🪙</strong></td>
+              <td><strong class="text-success fs-6">₹${(r.rupee_amount || 0).toLocaleString()}</strong></td>
+              <td><small class="text-secondary">${r.created_at ? r.created_at.slice(0, 16) : 'N/A'}</small></td>
+              <td><span class="badge ${badgeClass}">${r.status}</span></td>
+              <td>
+                ${isPending ? `
+                  <button class="btn btn-sm btn-success me-1" title="Approve Invoice" onclick="approveInvoice(${r.id}, '${r.invoice_code}')"><i class="bi bi-check-lg"></i></button>
+                  <button class="btn btn-sm btn-danger" title="Reject Invoice" onclick="rejectInvoice(${r.id}, '${r.invoice_code}')"><i class="bi bi-x-lg"></i></button>
+                ` : `<small class="text-muted">${r.rejection_reason ? 'Reason: ' + r.rejection_reason : (r.processed_at ? 'Processed: ' + r.processed_at.slice(0, 10) : 'Closed')}</small>`}
+              </td>
+            </tr>
+          `;
+        }).join('');
+      } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="9" class="text-danger text-center py-4">Failed to load: ${e.message}</td></tr>`;
       }
     }
 
-    function openRejectModal(id) {
-      currentSubId = id;
-      document.getElementById('rejectModal').style.display = 'flex';
+    async function approveInvoice(id, code) {
+      if (!confirm(`Are you sure you want to approve Invoice ${code}?`)) return;
+      try {
+        const res = await fetch(`${API}/admin/invoices/${id}/approve`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ admin_name: 'Master Admin' })
+        });
+        const d = await res.json();
+        if (d.success) {
+          alert(d.message);
+          loadAll();
+        } else {
+          alert('Error: ' + d.error);
+        }
+      } catch (e) { alert(e.message); }
     }
 
-    function closeModal() {
-      document.getElementById('rejectModal').style.display = 'none';
-      currentSubId = null;
+    async function rejectInvoice(id, code) {
+      const reason = prompt(`Enter rejection reason for Invoice ${code}:`);
+      if (!reason) return;
+
+      try {
+        const res = await fetch(`${API}/admin/invoices/${id}/reject`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ reason, admin_name: 'Master Admin' })
+        });
+        const d = await res.json();
+        if (d.success) {
+          alert(d.message);
+          loadAll();
+        } else {
+          alert('Error: ' + d.error);
+        }
+      } catch (e) { alert(e.message); }
     }
 
-    async function confirmReject() {
-      const reason = document.getElementById('rejectReason').value;
-      const reviewer = document.getElementById('filterAdmin').value === 'ALL' ? 'Ruby' : document.getElementById('filterAdmin').value;
-      const res = await fetch(`/api/admin/quiz/submissions/${currentSubId}/reject`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reason, reviewer })
-      });
-      const data = await res.json();
-      if (data.success) {
-        alert(data.message);
-        closeModal();
-        loadSubmissions();
-      }
-    }
-
-    // 26th Questions Pool
-    async function loadQ26Pool() {
-      const res = await fetch('/api/admin/quiz/26-questions');
-      const data = await res.json();
-      const tbody = document.getElementById('q26Table');
-      tbody.innerHTML = '';
-      data.forEach(q => {
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-          <td>#${q.id}</td>
-          <td>${q.quiz_type}</td>
-          <td><strong>${q.question_text}</strong></td>
-          <td>A: ${q.option_a} | B: ${q.option_b} | C: ${q.option_c} | D: ${q.option_d}</td>
-          <td style="color:#06d6a0; font-weight:bold;">${q.correct_option}</td>
-          <td>+${q.reward_coins}</td>
-          <td><button class="btn-delete" onclick="deleteQ26(${q.id})">Delete</button></td>
-        `;
-        tbody.appendChild(tr);
-      });
-    }
-
-    async function saveQuestion26() {
-      const payload = {
-        questionText: document.getElementById('q26Text').value,
-        optionA: document.getElementById('q26A').value,
-        optionB: document.getElementById('q26B').value,
-        optionC: document.getElementById('q26C').value,
-        optionD: document.getElementById('q26D').value,
-        correctOption: document.getElementById('q26Correct').value,
-        quizType: document.getElementById('q26Type').value,
-      };
-      if (!payload.questionText || !payload.optionA || !payload.optionB) return alert('Fill in question and options');
-      const res = await fetch('/api/admin/quiz/26-questions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json();
-      if (data.success) {
-        alert('Question 26 added!');
-        document.getElementById('q26Text').value = '';
-        loadQ26Pool();
-      }
-    }
-
-    async function deleteQ26(id) {
-      if (!confirm('Delete this Question 26?')) return;
-      await fetch(`/api/admin/quiz/26-questions/${id}`, { method: 'DELETE' });
-      loadQ26Pool();
-    }
-
-    // Standard Questions (1–25) Pool
-    async function loadQPool() {
-      const res = await fetch('/api/admin/quiz/questions');
-      const data = await res.json();
-      const tbody = document.getElementById('qTable');
-      tbody.innerHTML = '';
-      data.forEach(q => {
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-          <td>#${q.id}</td>
-          <td>${q.category}</td>
-          <td>${q.question_text}</td>
-          <td style="color:#06d6a0; font-weight:bold;">${q.correct_option}</td>
-          <td><button class="btn-delete" onclick="deleteQ(${q.id})">Delete</button></td>
-        `;
-        tbody.appendChild(tr);
-      });
-    }
-
-    async function saveStandardQuestion() {
-      const payload = {
-        questionText: document.getElementById('qText').value,
-        optionA: document.getElementById('qA').value,
-        optionB: document.getElementById('qB').value,
-        optionC: document.getElementById('qC').value,
-        optionD: document.getElementById('qD').value,
-        correctOption: document.getElementById('qCorrect').value,
-        category: document.getElementById('qCategory').value,
-      };
-      if (!payload.questionText) return alert('Enter question text');
-      await fetch('/api/admin/quiz/questions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      alert('Question added!');
-      document.getElementById('qText').value = '';
-      loadQPool();
-    }
-
-    async function deleteQ(id) {
-      if (!confirm('Delete this question?')) return;
-      await fetch(`/api/admin/quiz/questions/${id}`, { method: 'DELETE' });
-      loadQPool();
-    }
-
-    loadStats();
+    window.onload = loadAll;
   </script>
 </body>
 </html>
