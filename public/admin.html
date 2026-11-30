@@ -179,6 +179,7 @@
       cursor: pointer;
       font-size: 13px;
       font-weight: 600;
+      text-decoration: none;
       border: 1px solid transparent;
       transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
     }
@@ -330,7 +331,7 @@
     /* METRICS */
     .metrics-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
       gap: 12px;
       margin-bottom: 18px;
     }
@@ -425,7 +426,7 @@
       color: var(--gold);
     }
 
-    /* 7-DAY COIN COLLECTION CHART (LIGHTWEIGHT GPU/SVG) */
+    /* 7-DAY COIN COLLECTION CHART */
     .coin-chart-kpis {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -549,6 +550,7 @@
       cursor: pointer;
       text-align: left;
       color: var(--text-main);
+      text-decoration: none;
       transition: border-color 0.14s ease, transform 0.14s ease, background-color 0.14s ease;
     }
     .quick-action-card:hover {
@@ -610,7 +612,7 @@
     }
     .filter-select:focus { border-color: var(--primary); }
 
-    /* COIN QUICK FILTER BAR (USERS REGISTRY) */
+    /* COIN QUICK FILTER BAR */
     .coin-filter-strip {
       display: flex;
       align-items: center;
@@ -924,7 +926,7 @@
     <div class="login-box">
       <div class="login-brand-pill">🎮 Arena Games Console</div>
       <h2>Welcome Back</h2>
-      <p>Sign in to manage players, tasks &amp; payouts</p>
+      <p>Sign in to manage players, tasks &amp; system</p>
       <div class="form-group">
         <label>Admin Username</label>
         <input type="text" id="admin-user" placeholder="admin" autocomplete="username">
@@ -977,18 +979,29 @@
           <span>🤝</span><span>Referrals</span>
           <span class="badge-pill" id="nav-referrals-count" style="color: var(--info);">0</span>
         </li>
-        <li class="nav-item" id="nav-tab-withdrawals" onclick="switchTab('tab-withdrawals', this)">
-          <span>💸</span><span>Redemptions</span>
-          <span class="badge-pill" id="nav-redeem-count" style="color: var(--warning);">0</span>
-        </li>
         <li class="nav-item" id="nav-tab-notifications" onclick="switchTab('tab-notifications', this)">
           <span>🔔</span><span>Push Notifications</span>
         </li>
 
+        <div class="nav-label">Game Modules &amp; Payouts</div>
+        <a class="nav-item" href="https://api.rubylune.com/new-wallet-admin.html" target="_blank" rel="noopener noreferrer">
+          <span>💸</span><span>Withdrawals</span>
+          <span class="badge-pill" style="color: var(--warning);">External ↗</span>
+        </a>
+        <a class="nav-item" href="https://api.rubylune.com/quiz-admin" target="_blank" rel="noopener noreferrer">
+          <span>🧠</span><span>Quiz and Earn</span>
+          <span class="badge-pill" style="color: var(--info);">External ↗</span>
+        </a>
+        <a class="nav-item" href="https://api.rubylune.com/public/offerwall.html" target="_blank" rel="noopener noreferrer">
+          <span>🎁</span><span>Offerwall</span>
+          <span class="badge-pill" style="color: var(--primary);">External ↗</span>
+        </a>
+        <a class="nav-item" href="https://api.rubylune.com/arena" target="_blank" rel="noopener noreferrer">
+          <span>🎟️</span><span>Lottery</span>
+          <span class="badge-pill" style="color: var(--gold);">External ↗</span>
+        </a>
+
         <div class="nav-label">Settings</div>
-        <li class="nav-item" id="nav-tab-gateways" onclick="switchTab('tab-gateways', this)">
-          <span>💳</span><span>Gateways</span>
-        </li>
         <li class="nav-item" id="nav-tab-version" onclick="switchTab('tab-version', this)">
           <span>⚙️</span><span>System Update</span>
         </li>
@@ -1060,13 +1073,6 @@
             </div>
             <div class="metric-val" id="stat-tasks" style="color: var(--warning);">0</div>
           </div>
-          <div class="metric-card accent-warn">
-            <div class="metric-head">
-              <div class="metric-title">Redeem Pending</div>
-              <span class="metric-icon">💸</span>
-            </div>
-            <div class="metric-val" id="stat-withdrawals" style="color: var(--warning);">0</div>
-          </div>
         </div>
 
         <!-- TAB 1: DASHBOARD -->
@@ -1087,7 +1093,7 @@
             </div>
           </div>
 
-          <!-- 7-DAY USER COIN COLLECTION CHART (AUTO-RESTARTS EVERY 7 DAYS) -->
+          <!-- 7-DAY USER COIN COLLECTION CHART -->
           <div class="card">
             <div class="card-header-flex">
               <div>
@@ -1138,11 +1144,11 @@
 
           <div class="card">
             <div class="card-header-flex" style="margin-bottom: 8px;">
-              <h2>System Ready</h2>
-              <span class="badge badge-active">⚡ Fast Pagination Active</span>
+              <h2>External Portals &amp; Quick Actions</h2>
+              <span class="badge badge-active">⚡ Connected</span>
             </div>
             <p style="color: var(--text-muted); font-size: 12.5px;">
-              All tables use fast server-side pagination and request cancellation so thousands of players and logs load smoothly without lag.
+              Fast-access shortcuts to manage tasks, user registries, external wallet payouts, trivia quiz sessions, offerwalls, and arena lotteries.
             </p>
 
             <div class="quick-actions-grid">
@@ -1154,10 +1160,22 @@
                 <div class="quick-action-title">📥 Task Submissions</div>
                 <div class="quick-action-desc">Review pending task screenshots &amp; proofs</div>
               </button>
-              <button class="quick-action-card" onclick="switchTab('tab-withdrawals', document.getElementById('nav-tab-withdrawals'))">
-                <div class="quick-action-title">💸 Redemptions</div>
-                <div class="quick-action-desc">Approve or reject withdrawal requests</div>
-              </button>
+              <a class="quick-action-card" href="https://api.rubylune.com/new-wallet-admin.html" target="_blank" rel="noopener noreferrer">
+                <div class="quick-action-title">💸 Withdrawals ↗</div>
+                <div class="quick-action-desc">Open wallet &amp; payouts admin portal</div>
+              </a>
+              <a class="quick-action-card" href="https://api.rubylune.com/quiz-admin" target="_blank" rel="noopener noreferrer">
+                <div class="quick-action-title">🧠 Quiz and Earn ↗</div>
+                <div class="quick-action-desc">Manage trivia questions &amp; reward rules</div>
+              </a>
+              <a class="quick-action-card" href="https://api.rubylune.com/public/offerwall.html" target="_blank" rel="noopener noreferrer">
+                <div class="quick-action-title">🎁 Offerwall ↗</div>
+                <div class="quick-action-desc">Manage offer partners, postbacks &amp; earnings</div>
+              </a>
+              <a class="quick-action-card" href="https://api.rubylune.com/arena" target="_blank" rel="noopener noreferrer">
+                <div class="quick-action-title">🎟️ Lottery ↗</div>
+                <div class="quick-action-desc">Manage arena lottery draws, tickets &amp; winners</div>
+              </a>
               <button class="quick-action-card" onclick="switchTab('tab-notifications', document.getElementById('nav-tab-notifications'))">
                 <div class="quick-action-title">🔔 Push Notifications</div>
                 <div class="quick-action-desc">Send targeted or broadcast FCM alerts</div>
@@ -1234,7 +1252,7 @@
           </div>
         </section>
 
-        <!-- TAB 4: USERS (SERVER-SIDE PAGINATED + COINS TIER FILTER + ACTIVITY & NOTIFY) -->
+        <!-- TAB 4: USERS -->
         <section id="tab-users" class="tab-section">
           <div class="card">
             <div class="card-header-flex">
@@ -1356,32 +1374,7 @@
           </div>
         </section>
 
-        <!-- TAB 5: REDEMPTIONS -->
-        <section id="tab-withdrawals" class="tab-section">
-          <div class="card">
-            <div class="card-header-flex">
-              <h2>Withdrawals Pipeline</h2>
-              <div class="filter-toolbar">
-                <input type="text" id="wd-search" class="search-bar" placeholder="Search username/account..." oninput="debouncedWithdrawalsSearch()">
-                <select id="wd-status-filter" class="filter-select" onchange="loadWithdrawals(1)">
-                  <option value="PENDING">Pending</option>
-                  <option value="APPROVED">Approved</option>
-                  <option value="REJECTED">Rejected</option>
-                  <option value="ALL">All</option>
-                </select>
-              </div>
-            </div>
-            <div class="table-container">
-              <table id="withdrawals-table">
-                <thead><tr><th>ID</th><th>User</th><th>Account</th><th>Coins</th><th>NPR</th><th>Status</th><th>Decision</th></tr></thead>
-                <tbody></tbody>
-              </table>
-            </div>
-            <div class="pagination-bar" id="withdrawals-pagination"></div>
-          </div>
-        </section>
-
-        <!-- TAB 5B: PUSH NOTIFICATIONS -->
+        <!-- TAB 5: PUSH NOTIFICATIONS -->
         <section id="tab-notifications" class="tab-section">
           <div class="metrics-grid" style="margin-bottom:16px;">
             <div class="metric-card accent-green">
@@ -1502,23 +1495,7 @@
           </div>
         </section>
 
-        <!-- TAB 6: GATEWAYS -->
-        <section id="tab-gateways" class="tab-section">
-          <div class="card">
-            <div class="card-header-flex">
-              <h2>Payment Gateways</h2>
-              <button class="btn btn-primary" onclick="openPaymentMethodModal()" style="font-size: 11px;">+ Add Gateway</button>
-            </div>
-            <div class="table-container">
-              <table id="methods-table">
-                <thead><tr><th>Icon</th><th>ID</th><th>Name</th><th>Min</th><th>Label</th><th>Actions</th></tr></thead>
-                <tbody></tbody>
-              </table>
-            </div>
-          </div>
-        </section>
-
-        <!-- TAB 7: CONFIG -->
+        <!-- TAB 6: CONFIG -->
         <section id="tab-version" class="tab-section">
           <div class="card" style="max-width: 480px;">
             <div class="card-header-flex"><h2>App Version Control</h2></div>
@@ -1541,7 +1518,7 @@
           </div>
         </section>
 
-        <!-- TAB 8: ADMINS & ONLINE TIME (MASTER ADMIN ONLY) -->
+        <!-- TAB 7: ADMINS & ONLINE TIME (MASTER ADMIN ONLY) -->
         <section id="tab-admins" class="tab-section">
           <div class="card" style="max-width: 520px;">
             <div class="card-header-flex"><h2>Create Admin Staff</h2></div>
@@ -1595,14 +1572,14 @@
           </div>
         </section>
 
-        <!-- TAB 9: ADMIN ACTIVITY LOGS (MASTER ADMIN ONLY) -->
+        <!-- TAB 8: ADMIN ACTIVITY LOGS (MASTER ADMIN ONLY) -->
         <section id="tab-activity-logs" class="tab-section">
           <div class="card">
             <div class="card-header-flex">
               <div>
                 <h2>Admin Activity Logs</h2>
                 <p style="font-size:12px; color:var(--text-muted); margin-top:2px;">
-                  Audit every task approval/rejection, coin edit, password change, referral deletion, ban, withdrawal, notification, and login.
+                  Audit every task approval/rejection, coin edit, password change, referral deletion, ban, notification, and login.
                 </p>
               </div>
               <div class="filter-toolbar">
@@ -1626,9 +1603,6 @@
                   <option value="NOTIFICATION_SENT_ALL">Notification (Broadcast)</option>
                   <option value="REFERRALS_PURGED">All Referrals Deleted</option>
                   <option value="REFERRAL_USER_DELETED">Referred User Deleted</option>
-                  <option value="WITHDRAWAL_APPROVED">Withdrawal Approved</option>
-                  <option value="WITHDRAWAL_REJECTED">Withdrawal Rejected</option>
-                  <option value="GATEWAY_UPDATED">Gateway Updated</option>
                   <option value="CONFIG_UPDATED">Config Updated</option>
                   <option value="ADMIN_CREATED">Admin Created</option>
                   <option value="ADMIN_PASSWORD_CHANGED">Admin PW Changed</option>
@@ -1668,7 +1642,6 @@
 
     let currentAdmin = null;
     let activeTabId = 'tab-dashboard';
-    let paymentMethodsList = [];
     let heartbeatTimer = null;
     let liveDurationTimer = null;
     let adminsCache = [];
@@ -1683,7 +1656,6 @@
     let currentRefUsersPage = 1;
     let currentSubStatus = 'pending';
     let currentSubPage = 1;
-    let currentWithdrawalsPage = 1;
     let currentLogsPage = 1;
 
     // 7-day coin chart state
@@ -1692,7 +1664,7 @@
     let coinChartMode = 'bar';
     const COIN_CYCLE_STORAGE_KEY = 'arena_coin_cycle_7d_v1';
 
-    // Coin-filtered user cache + abort controller for zero-lag filtering
+    // Coin-filtered user cache + abort controller for fast filtering
     let usersAbortController = null;
     let coinsFilterCache = { key: null, users: [] };
 
@@ -1701,7 +1673,6 @@
     let refSearchTimer = null;
     let refUsersSearchTimer = null;
     let subSearchTimer = null;
-    let wdSearchTimer = null;
     let logsSearchTimer = null;
 
     function esc(str) {
@@ -2001,9 +1972,7 @@
       if (tabId === 'tab-referrals') loadReferralsList(currentReferralsPage);
       if (tabId === 'tab-tasks') loadTasksList();
       if (tabId === 'tab-submissions') loadSubmissionsList(currentSubPage);
-      if (tabId === 'tab-withdrawals') loadWithdrawals(currentWithdrawalsPage);
       if (tabId === 'tab-notifications') loadNotificationsTab();
-      if (tabId === 'tab-gateways') loadPaymentMethods();
       if (tabId === 'tab-version') loadConfig();
       if (tabId === 'tab-admins') loadAdminUsersList();
       if (tabId === 'tab-activity-logs') loadActivityLogs(currentLogsPage);
@@ -2016,9 +1985,7 @@
       if (activeTabId === 'tab-referrals') loadReferralsList(currentReferralsPage);
       if (activeTabId === 'tab-tasks') loadTasksList();
       if (activeTabId === 'tab-submissions') loadSubmissionsList(currentSubPage);
-      if (activeTabId === 'tab-withdrawals') loadWithdrawals(currentWithdrawalsPage);
       if (activeTabId === 'tab-notifications') loadNotificationsTab();
-      if (activeTabId === 'tab-gateways') loadPaymentMethods();
       if (activeTabId === 'tab-version') loadConfig();
       if (activeTabId === 'tab-admins') loadAdminUsersList();
       if (activeTabId === 'tab-activity-logs') loadActivityLogs(currentLogsPage);
@@ -2033,13 +2000,11 @@
         document.getElementById('stat-users').innerText = (stats.totalUsers || 0).toLocaleString();
         document.getElementById('stat-coins').innerText = (stats.totalCoins || 0).toLocaleString();
         document.getElementById('stat-referred').innerText = (stats.totalReferredUsers || 0).toLocaleString();
-        document.getElementById('stat-withdrawals').innerText = stats.pendingWithdrawals || 0;
         document.getElementById('stat-tasks').innerText = stats.pendingTasks || 0;
 
         document.getElementById('nav-users-count').innerText = stats.totalUsers || 0;
         document.getElementById('nav-referrals-count').innerText = stats.totalReferredUsers || 0;
         document.getElementById('nav-tasks-count').innerText = stats.activeTasks || 0;
-        document.getElementById('nav-redeem-count').innerText = stats.pendingWithdrawals || 0;
         document.getElementById('nav-sub-pending-count').innerText = stats.pendingTasks || 0;
 
         if (activeTabId === 'tab-dashboard') {
@@ -2049,7 +2014,7 @@
     }
 
     // =========================================================================
-    // 7-DAY USER COIN COLLECTION CHART (AUTO-RESTARTS AFTER 7 DAYS, ZERO LAG)
+    // 7-DAY USER COIN COLLECTION CHART
     // =========================================================================
     function toLocalDateStr(dateObj) {
       const y = dateObj.getFullYear();
@@ -2096,7 +2061,6 @@
         };
       }
 
-      // Automatically restart after 7 days complete
       const diff = diffDaysStr(state.cycleStart, todayStr);
       if (diff < 0 || diff >= 7) {
         const completedCycles = diff >= 7 ? Math.floor(diff / 7) : 0;
@@ -2107,7 +2071,6 @@
         }
       }
 
-      // Record net coin increase seen during today if pool grew
       if (typeof currentPoolCoins === 'number' && currentPoolCoins > 0) {
         const prevPool = Number(state.lastPoolTotal || 0);
         if (prevPool > 0 && currentPoolCoins > prevPool) {
@@ -2193,7 +2156,6 @@
         if (err.name === 'AbortError') return;
       }
 
-      // Smooth fallback if backend endpoint /api/admin/coins-7d is not added yet
       const poolText = document.getElementById('stat-coins')?.innerText?.replace(/,/g, '') || '0';
       const fallbackPool = poolCoinsFallback !== null ? poolCoinsFallback : (parseInt(poolText, 10) || 0);
       coinChartData = buildLocal7DayFallback(fallbackPool);
@@ -2214,7 +2176,6 @@
         }
       } catch (_) {}
 
-      // Local fallback reset
       const todayStr = toLocalDateStr(new Date());
       const poolVal = parseInt((document.getElementById('stat-coins')?.innerText || '0').replace(/,/g, ''), 10) || 0;
       try {
@@ -2251,11 +2212,9 @@
       if (isLocalFallback) {
         badgeEl.className = 'badge badge-info';
         badgeEl.innerText = 'Live Tracker (7-Day Cycle)';
-        badgeEl.title = 'Add GET /api/admin/coins-7d to server for full historical transaction totals';
       } else {
         badgeEl.className = 'badge badge-active';
         badgeEl.innerText = '⚡ 7-Day Cycle Active';
-        badgeEl.title = 'Synced with server transactions';
       }
 
       const todayItem = days.find(d => d.isToday) || days[Math.min(currentDay - 1, days.length - 1)] || { coins: 0 };
@@ -2277,13 +2236,11 @@
         ? `Peak: Day ${peakDay.day} (${peakDay.shortDate || peakDay.label}) — ${peakDay.coins.toLocaleString()} 🪙`
         : 'Peak Day: No coins recorded yet';
 
-      // SVG geometry
       const W = 700, H = 220;
       const padL = 52, padR = 18, padT = 26, padB = 42;
       const plotW = W - padL - padR;
       const plotH = H - padT - padB;
       const maxCoin = Math.max(100, ...days.map(d => d.coins));
-      // Clean rounded top axis
       const yMax = Math.ceil(maxCoin * 1.15);
 
       const parts = [];
@@ -2304,7 +2261,6 @@
         </defs>
       `);
 
-      // 4 Horizontal Grid Lines
       for (let g = 0; g <= 3; g++) {
         const ratio = g / 3;
         const y = padT + plotH - ratio * plotH;
@@ -2341,7 +2297,6 @@
           `);
         }
 
-        // X-axis Day + Date label
         const dayColor = d.isToday ? '#00E676' : (d.isFuture ? '#54637C' : '#94A3B8');
         parts.push(`<text x="${cx.toFixed(1)}" y="${H - 22}" text-anchor="middle" fill="${dayColor}" font-size="11" font-weight="${d.isToday ? '800' : '700'}">D${d.day} (${esc(d.label)})</text>`);
         parts.push(`<text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#64748B" font-size="9.5" font-weight="600">${esc(d.shortDate || '')}</text>`);
@@ -2373,7 +2328,6 @@
 
       svg.innerHTML = parts.join('');
 
-      // Hardware-friendly 1-frame CSS grow animation for bars
       if (coinChartMode === 'bar') {
         requestAnimationFrame(() => {
           svg.querySelectorAll('.chart-bar-rect').forEach(rect => {
@@ -2414,7 +2368,7 @@
     }
 
     // =========================================================================
-    // USERS REGISTRY (SERVER-SIDE PAGINATION + COINS TIER FILTER + ACTIVITY & FCM)
+    // USERS REGISTRY
     // =========================================================================
     function syncCoinsFilterUI(val) {
       const selectEl = document.getElementById('user-coins-filter');
@@ -2704,7 +2658,7 @@
     }
 
     // =========================================================================
-    // PUSH NOTIFICATIONS (INDIVIDUAL, FCM USERS LIST & BROADCAST)
+    // PUSH NOTIFICATIONS
     // =========================================================================
     function openNotifyModal(userId, username, hasFcm) {
       document.getElementById('notify-modal-user-id').value = userId;
@@ -2908,7 +2862,7 @@
     }
 
     // =========================================================================
-    // REFERRALS SECTION (VIEW, DELETE ALL + CLAWBACK, DELETE SINGLE + CLAWBACK)
+    // REFERRALS SECTION
     // =========================================================================
     function debouncedReferralsSearch() {
       clearTimeout(refSearchTimer);
@@ -3099,7 +3053,7 @@
     }
 
     // =========================================================================
-    // SUBMISSIONS (PAGINATED)
+    // SUBMISSIONS
     // =========================================================================
     function setSubmissionsStatus(status) {
       currentSubStatus = status;
@@ -3184,121 +3138,8 @@
     }
 
     // =========================================================================
-    // WITHDRAWALS (PAGINATED)
+    // TASKS & CONFIG
     // =========================================================================
-    function debouncedWithdrawalsSearch() {
-      clearTimeout(wdSearchTimer);
-      wdSearchTimer = setTimeout(() => loadWithdrawals(1), 250);
-    }
-
-    async function loadWithdrawals(page = 1) {
-      currentWithdrawalsPage = Math.max(1, page);
-      const status = document.getElementById('wd-status-filter').value;
-      const search = document.getElementById('wd-search').value.trim();
-      const params = new URLSearchParams({ status, page: currentWithdrawalsPage, limit: 25, search });
-
-      try {
-        const res = await fetch(`${API_BASE}/withdrawals?${params.toString()}`, { headers: getHeaders() });
-        const data = await res.json();
-        const list = data.withdrawals || [];
-        const tbody = document.querySelector("#withdrawals-table tbody");
-
-        if (list.length === 0) {
-          tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--text-muted);">No withdrawals found.</td></tr>`;
-          renderPagination('withdrawals-pagination', 1, 1, 0, 'loadWithdrawals');
-          return;
-        }
-
-        const rows = [];
-        for (let i = 0; i < list.length; i++) {
-          const w = list[i];
-          const badgeClass = w.status === 'APPROVED' ? 'badge-active' : (w.status === 'REJECTED' ? 'badge-rejected' : 'badge-pending');
-          const decision = w.status === 'PENDING'
-            ? `<button class="btn-action btn-act-coins" onclick="resolveWithdrawal(${w.id}, 'APPROVED')">Approve</button>
-               <button class="btn-action btn-act-danger" onclick="resolveWithdrawal(${w.id}, 'REJECTED')">Reject</button>`
-            : `<span style="font-size:11px; color:var(--text-muted);">Resolved</span>`;
-
-          rows.push(`
-            <tr>
-              <td>#${w.id}</td>
-              <td><strong>@${esc(w.username)}</strong></td>
-              <td>${esc(w.payment_method)}: ${esc(w.account_info)}</td>
-              <td style="color:var(--primary); font-weight:800;">${(w.coin_amount || 0).toLocaleString()}</td>
-              <td>रू ${w.npr_amount || 0}</td>
-              <td><span class="badge ${badgeClass}">${esc(w.status)}</span></td>
-              <td style="white-space:nowrap;">${decision}</td>
-            </tr>
-          `);
-        }
-        tbody.innerHTML = rows.join('');
-        renderPagination('withdrawals-pagination', data.page, data.totalPages, data.total, 'loadWithdrawals');
-      } catch (_) {}
-    }
-
-    async function resolveWithdrawal(id, status) {
-      const res = await fetch(`${API_BASE}/withdrawals/${id}/status`, {
-        method: "POST",
-        headers: getHeaders(),
-        body: JSON.stringify({ status })
-      });
-      if ((await res.json()).success) {
-        loadWithdrawals(currentWithdrawalsPage);
-        loadDashboardStats();
-      }
-    }
-
-    // =========================================================================
-    // GATEWAYS, TASKS & CONFIG
-    // =========================================================================
-    async function loadPaymentMethods() {
-      try {
-        const res = await fetch(`${API_BASE}/payment-methods`, { headers: getHeaders() });
-        paymentMethodsList = await res.json();
-        const tbody = document.querySelector("#methods-table tbody");
-        const rows = [];
-        paymentMethodsList.forEach((m, idx) => {
-          rows.push(`
-            <tr>
-              <td style="font-size:18px;">${esc(m.icon || '🪙')}</td>
-              <td><strong>${esc(m.id)}</strong></td>
-              <td>${esc(m.name)}</td>
-              <td>${(m.min || 5000).toLocaleString()}</td>
-              <td>${esc(m.label || m.name)}</td>
-              <td><button class="btn-action btn-act-danger" onclick="deleteMethod(${idx})">Del</button></td>
-            </tr>
-          `);
-        });
-        tbody.innerHTML = rows.join('') || `<tr><td colspan="6" style="text-align:center;">No gateways.</td></tr>`;
-      } catch (_) {}
-    }
-
-    function openPaymentMethodModal() {
-      const id = prompt("Gateway ID (e.g. eSewa, Khalti, USDT):");
-      if (!id) return;
-      const name = prompt("Display Name:", id);
-      const icon = prompt("Emoji Icon (e.g. 🟢, 🟣, 🪙):", "🪙");
-      const label = prompt("Input Label (e.g. eSewa Mobile Number):", `${name} Account`);
-      const hint = prompt("Placeholder Hint:", "Enter account info");
-
-      paymentMethodsList.push({ id, name, icon, min: 5000, label, hint, is_active: true });
-      savePaymentMethods();
-    }
-
-    async function deleteMethod(idx) {
-      if (!confirm("Delete gateway?")) return;
-      paymentMethodsList.splice(idx, 1);
-      savePaymentMethods();
-    }
-
-    async function savePaymentMethods() {
-      await fetch(`${API_BASE}/payment-methods`, {
-        method: "POST",
-        headers: getHeaders(),
-        body: JSON.stringify({ methods: paymentMethodsList })
-      });
-      loadPaymentMethods();
-    }
-
     async function loadTasksList() {
       try {
         const res = await fetch(`${API_BASE}/tasks`, { headers: getHeaders() });
@@ -3337,7 +3178,7 @@
       const res = await fetch(`${API_BASE}/tasks/create`, {
         method: "POST",
         headers: getHeaders(),
-        body: JSON.stringify(body)
+        body: JSON.stringify({ body })
       });
       if ((await res.json()).success) {
         alert("Task published!");
@@ -3526,7 +3367,7 @@
     }
 
     // =========================================================================
-    // MASTER ADMIN: ACTIVITY LOGS (PAGINATED)
+    // MASTER ADMIN: ACTIVITY LOGS
     // =========================================================================
     function debouncedLogsSearch() {
       clearTimeout(logsSearchTimer);
