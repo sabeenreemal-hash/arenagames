@@ -725,7 +725,10 @@ db.serialize(() => {
   // ==========================================
   // 13. QUIZ & EARN SYSTEM TABLES & SCHEMAS
   // ==========================================
-  // Pool of Questions 1–25
+ // ==========================================
+  // 13. QUIZ & EARN SYSTEM TABLES & SCHEMAS
+  // ==========================================
+  // Questions 1–25 Pool
   db.run(`
     CREATE TABLE IF NOT EXISTS quiz_questions (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -742,7 +745,7 @@ db.serialize(() => {
     )
   `, () => {});
 
-  // Admin-Uploaded 26th Quiz Questions Pool
+  // Admin-Configured 26th Quiz Questions Pool
   db.run(`
     CREATE TABLE IF NOT EXISTS quiz_26_questions (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -759,7 +762,7 @@ db.serialize(() => {
     )
   `, () => {});
 
-  // Active & Completed Quiz Sessions
+  // Quiz Sessions
   db.run(`
     CREATE TABLE IF NOT EXISTS quiz_sessions (
       id TEXT PRIMARY KEY,
@@ -777,7 +780,6 @@ db.serialize(() => {
     )
   `, () => {});
   db.run(`CREATE INDEX IF NOT EXISTS idx_quiz_sessions_user_type ON quiz_sessions(user_id, quiz_type, status);`, () => {});
-  db.run(`CREATE INDEX IF NOT EXISTS idx_quiz_sessions_daily ON quiz_sessions(user_id, quiz_type, session_date);`, () => {});
 
   // Questions 1–25 Answers Log
   db.run(`
@@ -789,31 +791,26 @@ db.serialize(() => {
       question_id INTEGER NOT NULL,
       selected_option TEXT NOT NULL,
       is_correct INTEGER NOT NULL,
-      coins_awarded INTEGER NOT NULL DEFAULT 0,
-      ad_watched INTEGER DEFAULT 0,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY(session_id) REFERENCES quiz_sessions(id) ON DELETE CASCADE,
       FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
     )
   `, () => {});
-  db.run(`CREATE UNIQUE INDEX IF NOT EXISTS idx_quiz_ans_session_q ON quiz_answers(session_id, question_index);`, () => {});
 
-  // Question 26 Submissions (No screenshot, purely answer review & re-apply)
+  // Clean Question 26 Submissions (No screenshot columns, supports re-apply)
   db.run(`
-    CREATE TABLE IF NOT EXISTS quiz_task_submissions (
+    CREATE TABLE IF NOT EXISTS quiz_26_submissions (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       session_id TEXT NOT NULL UNIQUE,
       user_id INTEGER NOT NULL,
-      quiz_type TEXT NOT NULL CHECK(quiz_type IN ('TYPE_A', 'TYPE_B')),
-      question_id INTEGER DEFAULT 0,
-      question_text TEXT DEFAULT '',
-      selected_option TEXT DEFAULT '',
-      assigned_admin TEXT NOT NULL CHECK(assigned_admin IN ('Ruby', 'Subash', 'Sabeen')),
-      status TEXT CHECK(status IN ('PENDING', 'WAITING', 'CREDITED', 'APPROVED', 'REJECTED')) DEFAULT 'PENDING',
+      quiz_type TEXT NOT NULL,
+      question_id INTEGER NOT NULL,
+      question_text TEXT NOT NULL,
+      selected_option TEXT NOT NULL,
+      assigned_admin TEXT NOT NULL,
+      status TEXT DEFAULT 'PENDING' CHECK(status IN ('PENDING', 'APPROVED', 'REJECTED')),
       reward_coins INTEGER NOT NULL DEFAULT 100,
       is_reward_credited INTEGER DEFAULT 0,
-      credited_at DATETIME DEFAULT NULL,
-      timer_expires_at DATETIME DEFAULT NULL,
       reviewed_by TEXT DEFAULT NULL,
       reviewed_at DATETIME DEFAULT NULL,
       rejection_reason TEXT DEFAULT NULL,
@@ -821,14 +818,9 @@ db.serialize(() => {
       FOREIGN KEY(session_id) REFERENCES quiz_sessions(id) ON DELETE CASCADE,
       FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
     )
-  `, () => {
-    // Safety migrations in case the table already existed with earlier columns
-    addColumnIfNotExists('quiz_task_submissions', 'question_id', 'INTEGER', 0);
-    addColumnIfNotExists('quiz_task_submissions', 'question_text', 'TEXT', "''");
-    addColumnIfNotExists('quiz_task_submissions', 'selected_option', 'TEXT', "''");
-  });
-  db.run(`CREATE INDEX IF NOT EXISTS idx_quiz_sub_status ON quiz_task_submissions(status);`, () => {});
-  db.run(`CREATE INDEX IF NOT EXISTS idx_quiz_sub_admin ON quiz_task_submissions(assigned_admin, status);`, () => {});
+  `, () => {});
+  db.run(`CREATE INDEX IF NOT EXISTS idx_q26_sub_status ON quiz_26_submissions(status);`, () => {});
+  db.run(`CREATE INDEX IF NOT EXISTS idx_q26_sub_admin ON quiz_26_submissions(assigned_admin, status);`, () => {});
 
   // 3-Admin Atomic Rotation Tracker
   db.run(`
@@ -853,7 +845,7 @@ db.serialize(() => {
       `);
     }
   });
-
+  
   // Seed initial beginner questions 1–25 (Math, Matching, General Knowledge)
   db.get('SELECT COUNT(*) as count FROM quiz_questions', (err, row) => {
     if (row && row.count === 0) {
