@@ -331,7 +331,7 @@
     /* METRICS */
     .metrics-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
       gap: 12px;
       margin-bottom: 18px;
     }
@@ -350,6 +350,7 @@
     .metric-card.accent-green { border-top-color: var(--primary); }
     .metric-card.accent-info { border-top-color: var(--info); }
     .metric-card.accent-warn { border-top-color: var(--warning); }
+    .metric-card.accent-ruby { border-top-color: var(--ruby); }
     .metric-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
     .metric-title { font-size: 10.5px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
     .metric-icon { font-size: 14px; opacity: 0.9; }
@@ -426,7 +427,7 @@
       color: var(--gold);
     }
 
-    /* 7-DAY COIN COLLECTION CHART */
+    /* 7-DAY DUAL METRICS CHART (COINS & USER REGISTRATIONS) */
     .coin-chart-kpis {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -533,6 +534,20 @@
       margin-top: 10px;
       font-size: 11px;
       color: var(--text-muted);
+    }
+
+    /* DAILY REGISTRATION SEARCH TOOLBAR */
+    .daily-reg-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+      padding: 10px 14px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
     }
 
     /* DASHBOARD QUICK ACTIONS */
@@ -1047,17 +1062,24 @@
         <div class="metrics-grid">
           <div class="metric-card">
             <div class="metric-head">
-              <div class="metric-title">Players</div>
+              <div class="metric-title">Total Players</div>
               <span class="metric-icon">👥</span>
             </div>
             <div class="metric-val" id="stat-users">0</div>
           </div>
           <div class="metric-card accent-green">
             <div class="metric-head">
+              <div class="metric-title">New Users Today</div>
+              <span class="metric-icon">✨</span>
+            </div>
+            <div class="metric-val" id="stat-new-users-today" style="color: var(--primary);">0</div>
+          </div>
+          <div class="metric-card accent-green">
+            <div class="metric-head">
               <div class="metric-title">Coins Pool</div>
               <span class="metric-icon">🪙</span>
             </div>
-            <div class="metric-val" id="stat-coins" style="color: var(--primary);">0</div>
+            <div class="metric-val" id="stat-coins" style="color: var(--gold);">0</div>
           </div>
           <div class="metric-card accent-info">
             <div class="metric-head">
@@ -1093,17 +1115,21 @@
             </div>
           </div>
 
-          <!-- 7-DAY USER COIN COLLECTION CHART -->
+          <!-- 7-DAY DUAL METRICS TRACKER (COINS & NEW USER REGISTRATIONS) -->
           <div class="card">
             <div class="card-header-flex">
               <div>
-                <h2>🪙 7-Day User Coin Collection</h2>
+                <h2 id="chart-main-title">🪙 7-Day User Coin Collection</h2>
                 <p id="coin-chart-subtitle" style="font-size:12px; color:var(--text-muted); margin-top:2px;">
                   Loading 7-day cycle...
                 </p>
               </div>
               <div class="chart-controls-group">
-                <span id="coin-chart-source-badge" class="badge badge-active">7-Day Cycle</span>
+                <!-- SWITCH METRIC: COINS vs USER REGISTRATIONS -->
+                <div class="chart-mode-toggle" role="group" aria-label="Metric Type">
+                  <button type="button" class="chart-mode-btn active" id="chart-metric-coins" onclick="setChartMetric('coins')">🪙 Coins</button>
+                  <button type="button" class="chart-mode-btn" id="chart-metric-users" onclick="setChartMetric('users')">👥 New Users</button>
+                </div>
                 <div class="chart-mode-toggle" role="group" aria-label="Chart Type">
                   <button type="button" class="chart-mode-btn active" id="chart-mode-bar" onclick="setCoinChartMode('bar')">📊 Bars</button>
                   <button type="button" class="chart-mode-btn" id="chart-mode-line" onclick="setCoinChartMode('line')">📈 Line</button>
@@ -1114,16 +1140,16 @@
 
             <div class="coin-chart-kpis">
               <div class="coin-kpi-pill">
-                <div class="coin-kpi-label">7-Day Total</div>
-                <div class="coin-kpi-val" id="coin-7d-total" style="color:var(--primary);">0 🪙</div>
+                <div class="coin-kpi-label" id="kpi-label-7d-total">7-Day Total</div>
+                <div class="coin-kpi-val" id="coin-7d-total" style="color:var(--primary);">0</div>
               </div>
               <div class="coin-kpi-pill">
                 <div class="coin-kpi-label" id="coin-7d-today-label">Today</div>
-                <div class="coin-kpi-val" id="coin-7d-today" style="color:var(--gold);">0 🪙</div>
+                <div class="coin-kpi-val" id="coin-7d-today" style="color:var(--gold);">0</div>
               </div>
               <div class="coin-kpi-pill">
-                <div class="coin-kpi-label">Daily Average</div>
-                <div class="coin-kpi-val" id="coin-7d-avg" style="color:var(--info);">0 🪙</div>
+                <div class="coin-kpi-label" id="kpi-label-7d-avg">Daily Average</div>
+                <div class="coin-kpi-val" id="coin-7d-avg" style="color:var(--info);">0</div>
               </div>
               <div class="coin-kpi-pill">
                 <div class="coin-kpi-label">Auto-Restart In</div>
@@ -1137,8 +1163,20 @@
             </div>
 
             <div class="coin-chart-footer">
-              <span>🟢 Highlighted bar = Today • Auto-restarts to Day 1 after 7 days complete</span>
-              <span id="coin-chart-peak-text">Peak Day: —</span>
+              <span id="chart-footer-note">🟢 Highlighted bar = Today • Auto-restarts to Day 1 after 7 days complete</span>
+              <span id="coin-chart-peak-text">Peak: —</span>
+            </div>
+
+            <!-- FUNCTION & TOOL: HOW MANY NEW USERS REGISTER IN A DAY -->
+            <div class="daily-reg-strip">
+              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <span style="font-size: 11.5px; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">📅 Check Daily Registrations:</span>
+                <input type="date" id="daily-reg-date-input" class="filter-select" style="padding: 5px 8px; font-size: 11.5px;" onchange="lookupUsersRegisteredByDate(this.value)">
+                <button type="button" class="btn btn-secondary" style="padding: 5px 10px; font-size: 11px;" onclick="checkTodayRegistrations()">Today</button>
+              </div>
+              <div id="daily-reg-result-pill" class="badge badge-info" style="font-size: 11.5px; padding: 6px 12px; font-weight: 800;">
+                Checking daily registrations...
+              </div>
             </div>
           </div>
 
@@ -1191,12 +1229,12 @@
             <form onsubmit="handleCreateTask(event)">
               <div class="form-group">
                 <label>Task Title</label>
-                <input type="text" id="task-title" required>
+                <input type="text" id="task-title" required placeholder="e.g. Subscribe to YouTube">
               </div>
               <div class="grid-2col" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                 <div class="form-group">
                   <label>Reward Coins</label>
-                  <input type="number" id="task-coins" min="1" required>
+                  <input type="number" id="task-coins" min="1" required placeholder="100">
                 </div>
                 <div class="form-group">
                   <label>Proof Type</label>
@@ -1213,9 +1251,9 @@
               </div>
               <div class="form-group">
                 <label>Instructions</label>
-                <textarea id="task-instructions" rows="2" required></textarea>
+                <textarea id="task-instructions" rows="2" required placeholder="Describe task steps for users..."></textarea>
               </div>
-              <button type="submit" class="btn btn-primary" style="width: 100%;">+ Publish Task</button>
+              <button type="submit" id="btn-create-task-submit" class="btn btn-primary" style="width: 100%;">+ Publish Task</button>
             </form>
           </div>
 
@@ -1647,6 +1685,7 @@
     let adminsCache = [];
     let adminsLoadedAt = 0;
     let fcmUsersCache = [];
+    let recentUsersForRegStats = [];
 
     // Pagination & filter state
     let currentUsersPage = 1;
@@ -1658,13 +1697,16 @@
     let currentSubPage = 1;
     let currentLogsPage = 1;
 
-    // 7-day coin chart state
+    // 7-day chart state
     let coinChartAbortController = null;
     let coinChartData = null;
+    let userRegChartData = null;
+    let currentChartMetric = 'coins'; // 'coins' | 'users'
     let coinChartMode = 'bar';
     const COIN_CYCLE_STORAGE_KEY = 'arena_coin_cycle_7d_v1';
+    const REG_CYCLE_STORAGE_KEY = 'arena_user_reg_cycle_7d_v1';
 
-    // Coin-filtered user cache + abort controller for fast filtering
+    // Fast filtering state
     let usersAbortController = null;
     let coinsFilterCache = { key: null, users: [] };
 
@@ -1967,7 +2009,7 @@
 
       if (window.innerWidth <= 850) toggleSidebar(false);
 
-      if (tabId === 'tab-dashboard') loadCoinChart7d();
+      if (tabId === 'tab-dashboard') loadDashboardStats();
       if (tabId === 'tab-users') loadUsersList(currentUsersPage);
       if (tabId === 'tab-referrals') loadReferralsList(currentReferralsPage);
       if (tabId === 'tab-tasks') loadTasksList();
@@ -2007,14 +2049,18 @@
         document.getElementById('nav-tasks-count').innerText = stats.activeTasks || 0;
         document.getElementById('nav-sub-pending-count').innerText = stats.pendingTasks || 0;
 
+        // Fetch recent users to compute daily registrations accurately
+        await loadRecentRegistrationsCache();
+
         if (activeTabId === 'tab-dashboard') {
           loadCoinChart7d(stats.totalCoins || 0);
+          checkTodayRegistrations();
         }
       } catch (_) {}
     }
 
     // =========================================================================
-    // 7-DAY USER COIN COLLECTION CHART
+    // FUNCTION & TOOL: HOW MANY NEW USERS REGISTER IN A DAY
     // =========================================================================
     function toLocalDateStr(dateObj) {
       const y = dateObj.getFullYear();
@@ -2023,6 +2069,91 @@
       return `${y}-${m}-${d}`;
     }
 
+    function extractLocalDateStr(isoOrSqlStr) {
+      if (!isoOrSqlStr) return '';
+      const str = String(isoOrSqlStr);
+      const d = new Date(str.includes('T') ? str : str.replace(' ', 'T') + (str.endsWith('Z') ? '' : 'Z'));
+      if (isNaN(d.getTime())) {
+        const m = str.match(/\d{4}-\d{2}-\d{2}/);
+        return m ? m[0] : '';
+      }
+      return toLocalDateStr(d);
+    }
+
+    async function loadRecentRegistrationsCache() {
+      try {
+        const res = await fetch(`${API_BASE}/users?page=1&limit=100&sort=newest`, { headers: getHeaders() });
+        if (res.ok) {
+          const data = await res.json();
+          recentUsersForRegStats = data.users || [];
+        }
+      } catch (_) {}
+
+      // Calculate how many registered today
+      const todayCount = await getNewUsersInDay(toLocalDateStr(new Date()));
+      const statToday = document.getElementById('stat-new-users-today');
+      if (statToday) statToday.innerText = `+${todayCount.toLocaleString()}`;
+    }
+
+    /**
+     * Primary Function: Calculates how many new users registered on any given day.
+     * @param {string} [dateStr] - YYYY-MM-DD (Defaults to today)
+     * @returns {Promise<number>} Count of registered users
+     */
+    async function getNewUsersInDay(dateStr) {
+      if (!dateStr) dateStr = toLocalDateStr(new Date());
+
+      // 1. Try direct API endpoint if supported on backend
+      try {
+        const res = await fetch(`${API_BASE}/registrations-count?date=${encodeURIComponent(dateStr)}`, {
+          headers: getHeaders()
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (typeof data.count === 'number') return data.count;
+        }
+      } catch (_) {}
+
+      // 2. Count from cached registration records
+      let count = 0;
+      for (let i = 0; i < recentUsersForRegStats.length; i++) {
+        const u = recentUsersForRegStats[i];
+        if (extractLocalDateStr(u.created_at) === dateStr) {
+          count++;
+        }
+      }
+      return count;
+    }
+
+    // Expose directly to window for console/script usage
+    window.getNewUsersInDay = getNewUsersInDay;
+
+    async function lookupUsersRegisteredByDate(dateStr) {
+      if (!dateStr) return;
+      const pill = document.getElementById('daily-reg-result-pill');
+      if (pill) pill.innerText = `Calculating for ${dateStr}...`;
+
+      const count = await getNewUsersInDay(dateStr);
+      const [y, m, d] = dateStr.split('-');
+      const dt = new Date(Number(y), Number(m) - 1, Number(d));
+      const formatted = dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+
+      if (pill) {
+        pill.className = count > 0 ? 'badge badge-active' : 'badge badge-offline';
+        pill.innerHTML = `📅 <strong>${formatted}:</strong> ${count.toLocaleString()} new user${count === 1 ? '' : 's'} registered`;
+      }
+    }
+
+    function checkTodayRegistrations() {
+      const todayStr = toLocalDateStr(new Date());
+      const picker = document.getElementById('daily-reg-date-input');
+      if (picker) picker.value = todayStr;
+      lookupUsersRegisteredByDate(todayStr);
+    }
+
+    // =========================================================================
+    // 7-DAY DUAL METRICS TRACKER (COINS & USER REGISTRATIONS)
+    // =========================================================================
     function addDaysStr(dateStr, days) {
       const [y, m, d] = dateStr.split('-').map(Number);
       const dt = new Date(y, m - 1, d);
@@ -2098,7 +2229,7 @@
           date: dateStr,
           label: weekday,
           shortDate: monthDay,
-          coins,
+          value: coins,
           isToday: dateStr === todayStr,
           isFuture
         });
@@ -2110,7 +2241,68 @@
         cycleEnd: addDaysStr(state.cycleStart, 6),
         currentDay: currentDayIdx,
         daysRemaining: Math.max(1, 8 - currentDayIdx),
-        totalCoins7d: total,
+        totalVal7d: total,
+        days
+      };
+    }
+
+    function buildUserReg7DayData() {
+      const todayStr = toLocalDateStr(new Date());
+      let state = null;
+      try {
+        state = JSON.parse(localStorage.getItem(REG_CYCLE_STORAGE_KEY) || 'null');
+      } catch (_) {}
+
+      if (!state || !state.cycleStart) {
+        state = { cycleStart: todayStr };
+      }
+
+      const diff = diffDaysStr(state.cycleStart, todayStr);
+      if (diff < 0 || diff >= 7) {
+        const completedCycles = diff >= 7 ? Math.floor(diff / 7) : 0;
+        state.cycleStart = diff >= 7 ? addDaysStr(state.cycleStart, completedCycles * 7) : todayStr;
+      }
+
+      try {
+        localStorage.setItem(REG_CYCLE_STORAGE_KEY, JSON.stringify(state));
+      } catch (_) {}
+
+      const days = [];
+      let total = 0;
+      const currentDayIdx = Math.min(7, Math.max(1, diffDaysStr(state.cycleStart, todayStr) + 1));
+
+      for (let i = 0; i < 7; i++) {
+        const dateStr = addDaysStr(state.cycleStart, i);
+        const { weekday, monthDay } = formatShortDayDate(dateStr);
+        const isFuture = dateStr > todayStr;
+
+        let regCount = 0;
+        if (!isFuture) {
+          for (let u = 0; u < recentUsersForRegStats.length; u++) {
+            if (extractLocalDateStr(recentUsersForRegStats[u].created_at) === dateStr) {
+              regCount++;
+            }
+          }
+        }
+        total += regCount;
+        days.push({
+          day: i + 1,
+          date: dateStr,
+          label: weekday,
+          shortDate: monthDay,
+          value: regCount,
+          isToday: dateStr === todayStr,
+          isFuture
+        });
+      }
+
+      return {
+        isLocalFallback: false,
+        cycleStart: state.cycleStart,
+        cycleEnd: addDaysStr(state.cycleStart, 6),
+        currentDay: currentDayIdx,
+        daysRemaining: Math.max(1, 8 - currentDayIdx),
+        totalVal7d: total,
         days
       };
     }
@@ -2134,7 +2326,7 @@
               cycleEnd: data.cycleEnd,
               currentDay: data.currentDay || 1,
               daysRemaining: data.daysRemaining || 1,
-              totalCoins7d: Number(data.totalCoins7d || 0),
+              totalVal7d: Number(data.totalCoins7d || 0),
               days: data.days.map((d, idx) => {
                 const info = d.date ? formatShortDayDate(d.date) : { weekday: d.label || `D${idx + 1}`, monthDay: '' };
                 return {
@@ -2142,13 +2334,14 @@
                   date: d.date || '',
                   label: d.label || info.weekday,
                   shortDate: d.shortDate || info.monthDay,
-                  coins: Math.max(0, Number(d.coins) || 0),
+                  value: Math.max(0, Number(d.coins) || 0),
                   isToday: !!d.isToday,
                   isFuture: !!d.isFuture
                 };
               })
             };
-            renderCoinChart7d();
+            userRegChartData = buildUserReg7DayData();
+            renderActiveChart();
             return;
           }
         }
@@ -2159,11 +2352,33 @@
       const poolText = document.getElementById('stat-coins')?.innerText?.replace(/,/g, '') || '0';
       const fallbackPool = poolCoinsFallback !== null ? poolCoinsFallback : (parseInt(poolText, 10) || 0);
       coinChartData = buildLocal7DayFallback(fallbackPool);
-      renderCoinChart7d();
+      userRegChartData = buildUserReg7DayData();
+      renderActiveChart();
+    }
+
+    function setChartMetric(metric) {
+      currentChartMetric = metric;
+      document.getElementById('chart-metric-coins')?.classList.toggle('active', metric === 'coins');
+      document.getElementById('chart-metric-users')?.classList.toggle('active', metric === 'users');
+
+      const titleEl = document.getElementById('chart-main-title');
+      const kpiTotalLabel = document.getElementById('kpi-label-7d-total');
+      const kpiAvgLabel = document.getElementById('kpi-label-7d-avg');
+
+      if (metric === 'users') {
+        if (titleEl) titleEl.innerText = '👥 7-Day New User Registrations';
+        if (kpiTotalLabel) kpiTotalLabel.innerText = '7-Day New Users';
+        if (kpiAvgLabel) kpiAvgLabel.innerText = 'Avg New Users / Day';
+      } else {
+        if (titleEl) titleEl.innerText = '🪙 7-Day User Coin Collection';
+        if (kpiTotalLabel) kpiTotalLabel.innerText = '7-Day Total Coins';
+        if (kpiAvgLabel) kpiAvgLabel.innerText = 'Daily Coin Average';
+      }
+      renderActiveChart();
     }
 
     async function restartCoinCycle7d() {
-      if (!confirm('Restart the 7-day coin collection chart back to Day 1 starting today?')) return;
+      if (!confirm('Restart the 7-day cycle back to Day 1 starting today?')) return;
 
       try {
         const res = await fetch(`${API_BASE}/coins-7d/reset`, {
@@ -2184,79 +2399,76 @@
           days: { [todayStr]: 0 },
           lastPoolTotal: poolVal
         }));
+        localStorage.setItem(REG_CYCLE_STORAGE_KEY, JSON.stringify({
+          cycleStart: todayStr
+        }));
       } catch (_) {}
       coinChartData = buildLocal7DayFallback(poolVal);
-      renderCoinChart7d();
+      userRegChartData = buildUserReg7DayData();
+      renderActiveChart();
     }
 
     function setCoinChartMode(mode) {
       coinChartMode = mode === 'line' ? 'line' : 'bar';
       document.getElementById('chart-mode-bar')?.classList.toggle('active', coinChartMode === 'bar');
       document.getElementById('chart-mode-line')?.classList.toggle('active', coinChartMode === 'line');
-      renderCoinChart7d();
+      renderActiveChart();
     }
 
-    function renderCoinChart7d() {
-      if (!coinChartData) return;
+    function renderActiveChart() {
+      const activeData = currentChartMetric === 'users' ? userRegChartData : coinChartData;
+      if (!activeData) return;
       const svg = document.getElementById('coin-chart-svg');
       if (!svg) return;
 
-      const { days, totalCoins7d, currentDay, daysRemaining, cycleStart, cycleEnd, isLocalFallback } = coinChartData;
+      const { days, totalVal7d, currentDay, daysRemaining, cycleStart, cycleEnd } = activeData;
       const startFmt = cycleStart ? formatShortDayDate(cycleStart).monthDay : 'Day 1';
       const endFmt = cycleEnd ? formatShortDayDate(cycleEnd).monthDay : 'Day 7';
 
+      const unit = currentChartMetric === 'users' ? 'users' : '🪙';
+
       document.getElementById('coin-chart-subtitle').innerText =
-        `Cycle: ${startFmt} – ${endFmt} • Day ${currentDay} of 7`;
+        `Cycle: ${startFmt} – ${endFmt} • Day ${currentDay} of 7 (${currentChartMetric === 'users' ? 'New Registrations' : 'Coin Collections'})`;
 
-      const badgeEl = document.getElementById('coin-chart-source-badge');
-      if (isLocalFallback) {
-        badgeEl.className = 'badge badge-info';
-        badgeEl.innerText = 'Live Tracker (7-Day Cycle)';
-      } else {
-        badgeEl.className = 'badge badge-active';
-        badgeEl.innerText = '⚡ 7-Day Cycle Active';
-      }
-
-      const todayItem = days.find(d => d.isToday) || days[Math.min(currentDay - 1, days.length - 1)] || { coins: 0 };
+      const todayItem = days.find(d => d.isToday) || days[Math.min(currentDay - 1, days.length - 1)] || { value: 0 };
       const elapsedDays = Math.max(1, days.filter(d => !d.isFuture).length);
-      const avgCoins = Math.round(totalCoins7d / elapsedDays);
+      const avgVal = Math.round(totalVal7d / elapsedDays);
 
       let peakDay = days[0];
       for (let i = 1; i < days.length; i++) {
-        if (days[i].coins > peakDay.coins) peakDay = days[i];
+        if (days[i].value > peakDay.value) peakDay = days[i];
       }
 
-      document.getElementById('coin-7d-total').innerText = `${totalCoins7d.toLocaleString()} 🪙`;
+      document.getElementById('coin-7d-total').innerText = `${totalVal7d.toLocaleString()} ${unit}`;
       document.getElementById('coin-7d-today-label').innerText = `Today (Day ${currentDay})`;
-      document.getElementById('coin-7d-today').innerText = `${(todayItem.coins || 0).toLocaleString()} 🪙`;
-      document.getElementById('coin-7d-avg').innerText = `${avgCoins.toLocaleString()} 🪙`;
+      document.getElementById('coin-7d-today').innerText = `${(todayItem.value || 0).toLocaleString()} ${unit}`;
+      document.getElementById('coin-7d-avg').innerText = `${avgVal.toLocaleString()} ${unit}`;
       document.getElementById('coin-7d-reset-in').innerText =
         daysRemaining <= 1 ? 'Tonight (Day 7)' : `${daysRemaining} days`;
-      document.getElementById('coin-chart-peak-text').innerText = peakDay && peakDay.coins > 0
-        ? `Peak: Day ${peakDay.day} (${peakDay.shortDate || peakDay.label}) — ${peakDay.coins.toLocaleString()} 🪙`
-        : 'Peak Day: No coins recorded yet';
+
+      document.getElementById('coin-chart-peak-text').innerText = peakDay && peakDay.value > 0
+        ? `Peak: Day ${peakDay.day} (${peakDay.shortDate || peakDay.label}) — ${peakDay.value.toLocaleString()} ${unit}`
+        : `Peak Day: No ${currentChartMetric === 'users' ? 'registrations' : 'coins'} yet`;
 
       const W = 700, H = 220;
       const padL = 52, padR = 18, padT = 26, padB = 42;
       const plotW = W - padL - padR;
       const plotH = H - padT - padB;
-      const maxCoin = Math.max(100, ...days.map(d => d.coins));
-      const yMax = Math.ceil(maxCoin * 1.15);
+      const maxVal = Math.max(10, ...days.map(d => d.value));
+      const yMax = Math.ceil(maxVal * 1.15);
 
       const parts = [];
+      const primaryColor = currentChartMetric === 'users' ? '#22B8FF' : '#00E676';
+
       parts.push(`
         <defs>
-          <linearGradient id="cgBarGreen" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#00E676" stop-opacity="0.95"/>
-            <stop offset="100%" stop-color="#00E676" stop-opacity="0.22"/>
+          <linearGradient id="chartBarGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${primaryColor}" stop-opacity="0.95"/>
+            <stop offset="100%" stop-color="${primaryColor}" stop-opacity="0.22"/>
           </linearGradient>
-          <linearGradient id="cgBarCyan" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#22B8FF" stop-opacity="0.88"/>
-            <stop offset="100%" stop-color="#22B8FF" stop-opacity="0.18"/>
-          </linearGradient>
-          <linearGradient id="cgAreaFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#00E676" stop-opacity="0.30"/>
-            <stop offset="100%" stop-color="#00E676" stop-opacity="0.01"/>
+          <linearGradient id="chartLineArea" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${primaryColor}" stop-opacity="0.30"/>
+            <stop offset="100%" stop-color="${primaryColor}" stop-opacity="0.01"/>
           </linearGradient>
         </defs>
       `);
@@ -2276,28 +2488,26 @@
       for (let i = 0; i < days.length; i++) {
         const d = days[i];
         const cx = padL + slotW * i + slotW / 2;
-        const barH = d.coins > 0 ? Math.max(4, (d.coins / yMax) * plotH) : 2;
+        const barH = d.value > 0 ? Math.max(4, (d.value / yMax) * plotH) : 2;
         const y = padT + plotH - barH;
         pts.push({ x: cx, y: d.isFuture ? (padT + plotH) : y, d });
 
         if (coinChartMode === 'bar') {
-          const fill = d.isFuture
-            ? '#1B2435'
-            : (d.isToday ? 'url(#cgBarGreen)' : 'url(#cgBarCyan)');
-          const stroke = d.isToday ? '#00E676' : 'none';
+          const fill = d.isFuture ? '#1B2435' : 'url(#chartBarGrad)';
+          const stroke = d.isToday ? primaryColor : 'none';
           const rx = 6;
           parts.push(`
-            <g class="chart-hit-col" onmouseenter="showCoinTooltip(${i}, ${cx}, ${y})" onclick="showCoinTooltip(${i}, ${cx}, ${y})">
+            <g class="chart-hit-col" onmouseenter="showChartTooltip(${i}, ${cx}, ${y})" onclick="showChartTooltip(${i}, ${cx}, ${y})">
               <rect class="chart-col-hover-bg" x="${(cx - slotW / 2 + 4).toFixed(1)}" y="${padT}" width="${(slotW - 8).toFixed(1)}" height="${plotH}" rx="8" fill="rgba(255,255,255,0.03)"/>
               <rect class="chart-bar-rect" data-target-y="${y.toFixed(1)}" data-target-h="${barH.toFixed(1)}"
                 x="${(cx - barW / 2).toFixed(1)}" y="${(padT + plotH).toFixed(1)}" width="${barW.toFixed(1)}" height="0"
                 rx="${rx}" fill="${fill}" stroke="${stroke}" stroke-width="${d.isToday ? 1.2 : 0}" opacity="${d.isFuture ? 0.45 : 1}"/>
-              ${!d.isFuture && d.coins > 0 ? `<text x="${cx.toFixed(1)}" y="${(y - 6).toFixed(1)}" text-anchor="middle" fill="${d.isToday ? '#00E676' : '#CBD5E1'}" font-size="10.5" font-weight="700">${formatCompactCoins(d.coins)}</text>` : ''}
+              ${!d.isFuture && d.value > 0 ? `<text x="${cx.toFixed(1)}" y="${(y - 6).toFixed(1)}" text-anchor="middle" fill="${d.isToday ? primaryColor : '#CBD5E1'}" font-size="10.5" font-weight="700">${formatCompactCoins(d.value)}</text>` : ''}
             </g>
           `);
         }
 
-        const dayColor = d.isToday ? '#00E676' : (d.isFuture ? '#54637C' : '#94A3B8');
+        const dayColor = d.isToday ? primaryColor : (d.isFuture ? '#54637C' : '#94A3B8');
         parts.push(`<text x="${cx.toFixed(1)}" y="${H - 22}" text-anchor="middle" fill="${dayColor}" font-size="11" font-weight="${d.isToday ? '800' : '700'}">D${d.day} (${esc(d.label)})</text>`);
         parts.push(`<text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#64748B" font-size="9.5" font-weight="600">${esc(d.shortDate || '')}</text>`);
       }
@@ -2309,18 +2519,18 @@
           const lastP = activePts[activePts.length - 1];
           const firstP = activePts[0];
           const areaPath = `${linePath} L ${lastP.x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${firstP.x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
-          parts.push(`<path d="${areaPath}" fill="url(#cgAreaFill)"/>`);
-          parts.push(`<path d="${linePath}" fill="none" stroke="#00E676" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`);
+          parts.push(`<path d="${areaPath}" fill="url(#chartLineArea)"/>`);
+          parts.push(`<path d="${linePath}" fill="none" stroke="${primaryColor}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`);
         }
 
         for (let i = 0; i < pts.length; i++) {
           const p = pts[i];
-          const dotColor = p.d.isFuture ? '#31405B' : (p.d.isToday ? '#00E676' : '#22B8FF');
+          const dotColor = p.d.isFuture ? '#31405B' : (p.d.isToday ? primaryColor : '#FFC857');
           parts.push(`
-            <g class="chart-hit-col" onmouseenter="showCoinTooltip(${i}, ${p.x}, ${p.y})" onclick="showCoinTooltip(${i}, ${p.x}, ${p.y})">
+            <g class="chart-hit-col" onmouseenter="showChartTooltip(${i}, ${p.x}, ${p.y})" onclick="showChartTooltip(${i}, ${p.x}, ${p.y})">
               <rect class="chart-col-hover-bg" x="${(p.x - slotW / 2 + 4).toFixed(1)}" y="${padT}" width="${(slotW - 8).toFixed(1)}" height="${plotH}" rx="8" fill="rgba(255,255,255,0.03)"/>
               <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${p.d.isToday ? 5.5 : 4.2}" fill="${dotColor}" stroke="#0B1018" stroke-width="2"/>
-              ${!p.d.isFuture && p.d.coins > 0 ? `<text x="${p.x.toFixed(1)}" y="${(p.y - 10).toFixed(1)}" text-anchor="middle" fill="${p.d.isToday ? '#00E676' : '#CBD5E1'}" font-size="10.5" font-weight="700">${formatCompactCoins(p.d.coins)}</text>` : ''}
+              ${!p.d.isFuture && p.d.value > 0 ? `<text x="${p.x.toFixed(1)}" y="${(p.y - 10).toFixed(1)}" text-anchor="middle" fill="${p.d.isToday ? primaryColor : '#CBD5E1'}" font-size="10.5" font-weight="700">${formatCompactCoins(p.d.value)}</text>` : ''}
             </g>
           `);
         }
@@ -2338,19 +2548,21 @@
       }
     }
 
-    function showCoinTooltip(idx, svgX, svgY) {
-      if (!coinChartData || !coinChartData.days[idx]) return;
+    function showChartTooltip(idx, svgX, svgY) {
+      const activeData = currentChartMetric === 'users' ? userRegChartData : coinChartData;
+      if (!activeData || !activeData.days[idx]) return;
       const tip = document.getElementById('coin-chart-tooltip');
-      const d = coinChartData.days[idx];
-      const total = coinChartData.totalCoins7d || 0;
-      const pct = total > 0 ? ((d.coins / total) * 100).toFixed(1) : '0.0';
+      const d = activeData.days[idx];
+      const total = activeData.totalVal7d || 0;
+      const pct = total > 0 ? ((d.value / total) * 100).toFixed(1) : '0.0';
+      const unit = currentChartMetric === 'users' ? 'new users' : '🪙';
 
       tip.innerHTML = `
         <div style="font-weight:800; color:${d.isToday ? 'var(--primary)' : '#FFF'}; margin-bottom:2px;">
           Day ${d.day} • ${esc(d.label)} ${esc(d.shortDate)} ${d.isToday ? '(Today)' : ''}
         </div>
         <div style="color:var(--gold); font-weight:800; font-size:13px;">
-          ${d.isFuture ? 'Upcoming Day' : `+${d.coins.toLocaleString()} 🪙`}
+          ${d.isFuture ? 'Upcoming Day' : `+${d.value.toLocaleString()} ${unit}`}
         </div>
         ${!d.isFuture ? `<div style="color:var(--text-muted); font-size:10.5px; margin-top:2px;">${pct}% of 7-day total</div>` : ''}
       `;
@@ -2365,6 +2577,97 @@
     function hideCoinTooltip() {
       const tip = document.getElementById('coin-chart-tooltip');
       if (tip) tip.style.display = 'none';
+    }
+
+    // =========================================================================
+    // TASK CREATION FIX
+    // =========================================================================
+    async function handleCreateTask(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btn-create-task-submit');
+      if (btn) {
+        btn.disabled = true;
+        btn.innerText = 'Publishing...';
+      }
+
+      const title = document.getElementById('task-title').value.trim();
+      const reward_coins = parseInt(document.getElementById('task-coins').value, 10);
+      const proof_type = document.getElementById('task-proof-type').value;
+      const action_url = document.getElementById('task-url').value.trim();
+      const instructions = document.getElementById('task-instructions').value.trim();
+
+      const payload = {
+        title,
+        reward_coins,
+        proof_type,
+        action_url,
+        instructions
+      };
+
+      try {
+        const res = await fetch(`${API_BASE}/tasks/create`, {
+          method: "POST",
+          headers: getHeaders(),
+          body: JSON.stringify(payload) // FIXED: Flat JSON body without nested wrapping
+        });
+        const data = await res.json();
+        if (res.ok && (data.success || data.id)) {
+          alert(data.message || "Task published successfully!");
+          e.target.reset();
+          loadTasksList();
+          loadDashboardStats();
+        } else {
+          alert(data.error || data.message || "Failed to create task");
+        }
+      } catch (_) {
+        alert("Server error creating task");
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerText = '+ Publish Task';
+        }
+      }
+    }
+
+    async function loadTasksList() {
+      try {
+        const res = await fetch(`${API_BASE}/tasks`, { headers: getHeaders() });
+        const tasks = await res.json();
+        const tbody = document.querySelector("#tasks-table tbody");
+        const rows = [];
+        (tasks || []).forEach(t => {
+          rows.push(`
+            <tr>
+              <td>#${t.id}</td>
+              <td><strong>${esc(t.title)}</strong></td>
+              <td style="color:var(--primary); font-weight:800;">+${t.reward_coins}</td>
+              <td>${esc(t.proof_type)}</td>
+              <td>${t.action_url ? `<a href="${esc(t.action_url)}" target="_blank" style="color:var(--info);">Open ↗</a>` : 'None'}</td>
+              <td><span class="badge ${t.is_active === 1 ? 'badge-active' : 'badge-banned'}">${t.is_active === 1 ? 'Active' : 'Off'}</span></td>
+              <td style="white-space:nowrap;">
+                <button class="btn-action btn-act-gray" onclick="toggleTask(${t.id}, ${t.is_active === 1 ? 0 : 1})">${t.is_active === 1 ? 'Disable' : 'Enable'}</button>
+                <button class="btn-action btn-act-danger" onclick="deleteTask(${t.id})">Del</button>
+              </td>
+            </tr>
+          `);
+        });
+        tbody.innerHTML = rows.join('') || `<tr><td colspan="7" style="text-align:center;">No tasks.</td></tr>`;
+      } catch (_) {}
+    }
+
+    async function toggleTask(id, state) {
+      await fetch(`${API_BASE}/tasks/${id}/update`, {
+        method: "POST",
+        headers: getHeaders(),
+        body: JSON.stringify({ is_active: state })
+      });
+      loadTasksList();
+    }
+
+    async function deleteTask(id) {
+      if (!confirm("Delete task?")) return;
+      await fetch(`${API_BASE}/tasks/${id}/delete`, { method: "POST", headers: getHeaders() });
+      loadTasksList();
     }
 
     // =========================================================================
@@ -3138,71 +3441,8 @@
     }
 
     // =========================================================================
-    // TASKS & CONFIG
+    // CONFIG
     // =========================================================================
-    async function loadTasksList() {
-      try {
-        const res = await fetch(`${API_BASE}/tasks`, { headers: getHeaders() });
-        const tasks = await res.json();
-        const tbody = document.querySelector("#tasks-table tbody");
-        const rows = [];
-        (tasks || []).forEach(t => {
-          rows.push(`
-            <tr>
-              <td>#${t.id}</td>
-              <td><strong>${esc(t.title)}</strong></td>
-              <td style="color:var(--primary); font-weight:800;">+${t.reward_coins}</td>
-              <td>${esc(t.proof_type)}</td>
-              <td>${t.action_url ? `<a href="${esc(t.action_url)}" target="_blank" style="color:var(--info);">Open ↗</a>` : 'None'}</td>
-              <td><span class="badge ${t.is_active === 1 ? 'badge-active' : 'badge-banned'}">${t.is_active === 1 ? 'Active' : 'Off'}</span></td>
-              <td style="white-space:nowrap;">
-                <button class="btn-action btn-act-gray" onclick="toggleTask(${t.id}, ${t.is_active === 1 ? 0 : 1})">${t.is_active === 1 ? 'Disable' : 'Enable'}</button>
-                <button class="btn-action btn-act-danger" onclick="deleteTask(${t.id})">Del</button>
-              </td>
-            </tr>
-          `);
-        });
-        tbody.innerHTML = rows.join('') || `<tr><td colspan="7" style="text-align:center;">No tasks.</td></tr>`;
-      } catch (_) {}
-    }
-
-    async function handleCreateTask(e) {
-      e.preventDefault();
-      const body = {
-        title: document.getElementById('task-title').value.trim(),
-        reward_coins: parseInt(document.getElementById('task-coins').value, 10),
-        proof_type: document.getElementById('task-proof-type').value,
-        action_url: document.getElementById('task-url').value.trim(),
-        instructions: document.getElementById('task-instructions').value.trim()
-      };
-      const res = await fetch(`${API_BASE}/tasks/create`, {
-        method: "POST",
-        headers: getHeaders(),
-        body: JSON.stringify({ body })
-      });
-      if ((await res.json()).success) {
-        alert("Task published!");
-        e.target.reset();
-        loadTasksList();
-        loadDashboardStats();
-      }
-    }
-
-    async function toggleTask(id, state) {
-      await fetch(`${API_BASE}/tasks/${id}/update`, {
-        method: "POST",
-        headers: getHeaders(),
-        body: JSON.stringify({ is_active: state })
-      });
-      loadTasksList();
-    }
-
-    async function deleteTask(id) {
-      if (!confirm("Delete task?")) return;
-      await fetch(`${API_BASE}/tasks/${id}/delete`, { method: "POST", headers: getHeaders() });
-      loadTasksList();
-    }
-
     async function loadConfig() {
       try {
         const res = await fetch(`${API_BASE}/config`, { headers: getHeaders() });
