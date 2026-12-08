@@ -1,1045 +1,3747 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Arena Pot — Admin Control Desk</title>
+  <title>Arena Games — Admin Console</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #090a16;
-      --panel: #111428;
-      --card: #171b35;
-      --border: #262c54;
-      --border-focus: #3d4685;
-      --gold: #f59e0b;
-      --gold-light: #fbbf24;
-      --gold-glow: rgba(245, 158, 11, 0.2);
-      --purple: #8b5cf6;
-      --cyan: #06b6d4;
-      --green: #10b981;
-      --red: #ef4444;
-      --text: #f8fafc;
-      --text-muted: #94a3b8;
-      --font-main: 'Plus Jakarta Sans', sans-serif;
-      --font-mono: 'JetBrains Mono', monospace;
+      --bg-dark: #07090E;
+      --surface-1: #0F141D;
+      --surface-2: #161D2A;
+      --surface-3: #1D2637;
+      --border: #232E42;
+      --border-strong: #31405B;
+      --primary: #00E676;
+      --primary-hover: #1FFF92;
+      --primary-glow: rgba(0, 230, 118, 0.14);
+      --ruby: #FF3B6B;
+      --ruby-glow: rgba(255, 59, 107, 0.14);
+      --gold: #FFC857;
+      --danger: #FF4757;
+      --info: #22B8FF;
+      --warning: #FFA502;
+      --text-main: #F4F7FB;
+      --text-muted: #8E9CB2;
+      --sidebar-width: 256px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      background: var(--bg);
-      color: var(--text);
-      font-family: var(--font-main);
+
+    html, body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg-dark);
+      color: var(--text-main);
       min-height: 100vh;
-      display: flex;
       overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
     }
 
-    /* Auth Screen Overlay */
-    #auth-screen {
-      position: fixed; inset: 0;
-      background: radial-gradient(circle at 50% 20%, #1e1b4b 0%, #090a16 80%);
-      z-index: 3000;
-      display: flex; align-items: center; justify-content: center;
+    /* SLIM CUSTOM SCROLLBARS */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: var(--bg-dark); }
+    ::-webkit-scrollbar-thumb { background: #263248; border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: #364766; }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      touch-action: manipulation;
+    }
+
+    /* LOGIN */
+    #login-overlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at 50% 0%, #131C2E 0%, #07090E 65%);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 9999;
       padding: 16px;
     }
-    .auth-box {
-      width: 100%; max-width: 420px;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 32px 24px;
-      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+    .login-box {
+      background: var(--surface-1);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 28px 24px;
+      width: 100%;
+      max-width: 375px;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45);
     }
-    .auth-logo { font-size: 38px; margin-bottom: 12px; }
-    .auth-title { font-size: 22px; font-weight: 800; color: #fff; }
-    .auth-subtitle { color: var(--text-muted); font-size: 13px; margin-bottom: 24px; line-height: 1.4; }
+    .login-brand-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--primary-glow);
+      color: var(--primary);
+      border: 1px solid rgba(0, 230, 118, 0.3);
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      padding: 4px 10px;
+      border-radius: 99px;
+      margin-bottom: 12px;
+    }
+    .login-box h2 { font-size: 22px; font-weight: 800; letter-spacing: -0.3px; margin-bottom: 4px; }
+    .login-box p { color: var(--text-muted); font-size: 13px; margin-bottom: 22px; }
 
-    /* Layout */
-    #sidebar {
-      width: 260px;
-      background: var(--panel);
-      border-right: 1px solid var(--border);
-      display: flex; flex-direction: column;
-      flex-shrink: 0;
-      transition: transform 0.3s ease;
-      z-index: 2100;
+    .form-group { margin-bottom: 14px; text-align: left; }
+    .form-group label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
     }
-    .sidebar-overlay {
+    .form-group input, .form-group select, .form-group textarea {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 10px 12px;
+      border-radius: 9px;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+      border-color: var(--primary);
+      background: var(--surface-3);
+    }
+
+    /* LAYOUT */
+    .app-layout { display: flex; min-height: 100vh; position: relative; }
+
+    /* SIDEBAR */
+    .sidebar {
+      width: var(--sidebar-width);
+      background: var(--surface-1);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 1000;
+      transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+      will-change: transform;
+    }
+    .sidebar-header {
+      padding: 18px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+    }
+    .sidebar-brand { display: flex; align-items: center; gap: 10px; }
+    .brand-logo-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(0, 230, 118, 0.2), rgba(34, 184, 255, 0.2));
+      border: 1px solid rgba(0, 230, 118, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+    .sidebar-brand h2 { font-size: 15.5px; font-weight: 800; letter-spacing: -0.2px; }
+    .sidebar-brand span { font-size: 10px; color: var(--primary); font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; }
+    .sidebar-close-btn { display: none; background: transparent; border: none; color: white; font-size: 22px; cursor: pointer; line-height: 1; }
+
+    .nav-list { list-style: none; padding: 12px 10px; flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; }
+    .nav-label {
+      font-size: 10px;
+      font-weight: 800;
+      color: #5C6D88;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      padding: 12px 10px 4px;
+    }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9.5px 12px;
+      border-radius: 9px;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      border: 1px solid transparent;
+      transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+    .nav-item:hover { background: var(--surface-2); color: #FFF; }
+    .nav-item.active {
+      background: var(--primary-glow);
+      color: var(--primary);
+      border-color: rgba(0, 230, 118, 0.32);
+    }
+    .nav-item .badge-pill {
+      margin-left: auto;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 2px 7px;
+      border-radius: 99px;
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+    .nav-item.active .badge-pill {
+      background: rgba(0, 230, 118, 0.15);
+      border-color: rgba(0, 230, 118, 0.35);
+    }
+
+    .sidebar-footer { padding: 12px; border-top: 1px solid var(--border); }
+    .btn-logout {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      background: rgba(255, 71, 87, 0.1);
+      color: var(--danger);
+      border: 1px solid rgba(255, 71, 87, 0.28);
+      padding: 9.5px;
+      border-radius: 9px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.14s ease;
+    }
+    .btn-logout:hover { background: rgba(255, 71, 87, 0.2); }
+
+    /* MOBILE BACKDROP */
+    #sidebar-backdrop {
       display: none;
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.65);
-      backdrop-filter: blur(3px);
-      z-index: 2050;
+      background: rgba(4, 6, 10, 0.72);
+      z-index: 999;
     }
-    .sidebar-overlay.active { display: block; }
 
-    .brand {
-      padding: 22px 20px;
-      border-bottom: 1px solid var(--border);
-      display: flex; align-items: center; justify-content: space-between;
+    /* CONTENT WRAPPER */
+    .main-wrapper {
+      margin-left: var(--sidebar-width);
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      width: calc(100% - var(--sidebar-width));
     }
-    .brand-content { display: flex; align-items: center; gap: 12px; }
-    .brand-title { font-weight: 800; font-size: 17px; letter-spacing: 0.5px; line-height: 1.2; }
-    .sidebar-close-btn {
+
+    /* TOPBAR */
+    .topbar {
+      min-height: 62px;
+      background: var(--surface-1);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      position: sticky;
+      top: 0;
+      z-index: 900;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; }
+    .menu-toggle-btn {
       display: none;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: white;
+      font-size: 18px;
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .page-title {
+      font-size: 15.5px;
+      font-weight: 800;
+      letter-spacing: -0.2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 240px;
+    }
+    .topbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    /* ADMIN IDENTITY & ONLINE/OFFLINE PILL */
+    .admin-identity-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 6px 11px;
+      border-radius: 9px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+    .master-tag {
+      background: rgba(34, 184, 255, 0.14);
+      color: var(--info);
+      border: 1px solid rgba(34, 184, 255, 0.32);
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-size: 9.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .status-toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 9px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background-color 0.14s ease, border-color 0.14s ease;
+    }
+    .status-toggle-btn.online {
+      background: rgba(0, 230, 118, 0.12);
+      color: var(--primary);
+      border-color: rgba(0, 230, 118, 0.36);
+    }
+    .status-toggle-btn.offline {
+      background: rgba(255, 71, 87, 0.12);
+      color: var(--danger);
+      border-color: rgba(255, 71, 87, 0.34);
+    }
+
+    .content-area { padding: 18px 20px; flex: 1; }
+
+    /* METRICS */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .metric-card {
+      background: var(--surface-1);
+      border: 1px solid var(--border);
+      border-top: 2px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 14px 16px;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .metric-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--border-strong);
+    }
+    .metric-card.accent-green { border-top-color: var(--primary); }
+    .metric-card.accent-info { border-top-color: var(--info); }
+    .metric-card.accent-warn { border-top-color: var(--warning); }
+    .metric-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+    .metric-title { font-size: 10.5px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .metric-icon { font-size: 14px; opacity: 0.9; }
+    .metric-val { font-size: 22px; font-weight: 800; letter-spacing: -0.4px; }
+
+    /* RUBY LUNE DASHBOARD BANNER */
+    .ruby-banner {
+      position: relative;
+      background: linear-gradient(120deg, rgba(255, 59, 107, 0.11) 0%, rgba(15, 20, 29, 1) 48%, rgba(0, 230, 118, 0.08) 100%);
+      border: 1px solid rgba(255, 59, 107, 0.34);
+      border-radius: 14px;
+      padding: 18px 20px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+    .ruby-banner-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+    .ruby-emblem {
+      width: 46px;
+      height: 46px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(255, 59, 107, 0.25), rgba(255, 200, 87, 0.16));
+      border: 1px solid rgba(255, 59, 107, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      flex-shrink: 0;
+    }
+    .ruby-kicker {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--ruby);
+      margin-bottom: 4px;
+    }
+    .ruby-title {
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: -0.2px;
+      color: #FFFFFF;
+      line-height: 1.35;
+    }
+    .ruby-title .owners-highlight {
+      color: var(--gold);
+      font-weight: 800;
+    }
+    .ruby-owner-chips {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+    .owner-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 11px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 200, 87, 0.35);
+      color: var(--gold);
+    }
+
+    /* 7-DAY DUAL METRICS TRACKER */
+    .coin-chart-kpis {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .coin-kpi-pill {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .coin-kpi-label {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+    }
+    .coin-kpi-val {
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: -0.3px;
+    }
+    .chart-controls-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .chart-mode-toggle {
+      display: inline-flex;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+    }
+    .chart-mode-btn {
       background: transparent;
       border: none;
       color: var(--text-muted);
-      font-size: 22px;
-      cursor: pointer;
-    }
-
-    .nav-links { list-style: none; padding: 16px 12px; flex: 1; display: flex; flex-direction: column; gap: 6px; }
-    .nav-item {
-      display: flex; align-items: center; gap: 12px;
-      padding: 12px 14px; border-radius: 10px;
-      color: var(--text-muted); font-size: 14px; font-weight: 600;
-      cursor: pointer; transition: all 0.2s;
-    }
-    .nav-item:hover { color: #fff; background: rgba(255, 255, 255, 0.05); }
-    .nav-item.active { color: #000; background: var(--gold); box-shadow: 0 4px 14px var(--gold-glow); font-weight: 700; }
-
-    #main {
-      flex: 1; min-width: 0;
-      overflow-y: auto; padding: 28px 36px;
-      display: flex; flex-direction: column; gap: 24px;
-    }
-
-    .topbar {
-      display: flex; justify-content: space-between; align-items: center;
-      background: var(--panel); padding: 16px 20px; border-radius: 14px;
-      border: 1px solid var(--border); gap: 14px;
-    }
-    .topbar-header-group { display: flex; align-items: center; gap: 12px; }
-    .menu-toggle-btn {
-      display: none;
-      background: var(--card);
-      border: 1px solid var(--border);
-      color: #fff;
-      font-size: 18px;
-      padding: 8px 12px;
-      border-radius: 8px;
-      cursor: pointer;
-    }
-    .page-title { font-size: 20px; font-weight: 800; }
-
-    /* Tables & Responsive Wrapper */
-    .table-container {
-      background: var(--panel); border: 1px solid var(--border);
-      border-radius: 14px; overflow: hidden;
-    }
-    .table-header {
-      padding: 16px 20px; display: flex; justify-content: space-between; align-items: center;
-      border-bottom: 1px solid var(--border); gap: 10px; flex-wrap: wrap;
-    }
-    .table-responsive {
-      width: 100%;
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-    }
-    table { width: 100%; min-width: 700px; border-collapse: collapse; text-align: left; }
-    th {
-      padding: 14px 16px; font-size: 12px; color: var(--text-muted);
-      text-transform: uppercase; font-weight: 700; background: rgba(0,0,0,0.2);
-      white-space: nowrap;
-    }
-    td { padding: 14px 16px; font-size: 13px; border-bottom: 1px solid var(--border); }
-    tr:last-child td { border-bottom: none; }
-    tr:hover td { background: rgba(255, 255, 255, 0.02); }
-
-    .badge {
-      display: inline-block; padding: 4px 10px; border-radius: 6px;
-      font-size: 11px; font-weight: 700; text-transform: uppercase;
-      white-space: nowrap;
-    }
-    .badge-ACTIVE { background: rgba(16, 185, 129, 0.15); color: var(--green); }
-    .badge-UPCOMING { background: rgba(245, 158, 11, 0.15); color: var(--gold); }
-    .badge-CLOSED { background: rgba(148, 163, 184, 0.15); color: var(--text-muted); }
-    .badge-PAUSED { background: rgba(239, 68, 68, 0.15); color: #f87171; }
-    .badge-RESULTS_PUBLISHED { background: rgba(139, 92, 246, 0.2); color: #c084fc; }
-
-    .btn {
-      padding: 9px 15px; border-radius: 8px; border: none; font-size: 13px;
-      font-weight: 700; cursor: pointer; transition: all 0.2s; display: inline-flex;
-      align-items: center; justify-content: center; gap: 6px; text-decoration: none;
-      white-space: nowrap;
-    }
-    .btn-gold { background: var(--gold); color: #000; }
-    .btn-gold:hover { background: var(--gold-light); }
-    .btn-outline { background: transparent; border: 1px solid var(--border); color: #fff; }
-    .btn-outline:hover { background: rgba(255,255,255,0.05); border-color: var(--border-focus); }
-    .btn-sm { padding: 6px 10px; font-size: 12px; }
-    .btn-red { background: rgba(239, 68, 68, 0.2); color: var(--red); }
-    .btn-red:hover { background: var(--red); color: #fff; }
-    .btn-green { background: rgba(16, 185, 129, 0.2); color: var(--green); }
-    .btn-green:hover { background: var(--green); color: #000; }
-
-    /* Modals */
-    .modal {
-      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.85);
-      z-index: 2500; display: none; align-items: center; justify-content: center;
-      padding: 16px;
-    }
-    .modal.active { display: flex; }
-    .modal-content {
-      background: var(--panel); border: 1px solid var(--border);
-      border-radius: 18px; width: 100%; max-width: 680px;
-      max-height: 90vh; overflow-y: auto; padding: 24px;
-    }
-
-    .form-group { margin-bottom: 14px; }
-    .form-label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: var(--text-muted); }
-    .form-control {
-      width: 100%; padding: 10px 14px; background: var(--card); border: 1px solid var(--border);
-      border-radius: 8px; color: #fff; font-family: var(--font-main); font-size: 14px;
-    }
-    .form-control:focus { outline: none; border-color: var(--gold); }
-    .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
-
-    .seat-badge {
+      padding: 5px 10px;
+      border-radius: 6px;
       font-size: 11px;
       font-weight: 700;
-      background: rgba(6, 182, 212, 0.15);
-      border: 1px solid var(--cyan);
-      color: var(--cyan);
-      padding: 4px 8px;
-      border-radius: 6px;
-      font-family: var(--font-mono);
-      display: inline-flex;
+      cursor: pointer;
+      transition: background-color 0.14s ease, color 0.14s ease;
+    }
+    .chart-mode-btn.active {
+      background: var(--primary-glow);
+      color: var(--primary);
+    }
+    .coin-chart-wrap {
+      position: relative;
+      background: #0B1018;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 10px 8px;
+      overflow: hidden;
+    }
+    .coin-chart-svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 245px;
+      user-select: none;
+    }
+    .chart-bar-rect {
+      transition: y 0.34s cubic-bezier(0.22, 1, 0.36, 1), height 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.15s ease;
+      cursor: pointer;
+    }
+    .chart-hit-col {
+      cursor: pointer;
+    }
+    .chart-hit-col:hover .chart-col-hover-bg {
+      opacity: 1;
+    }
+    .chart-col-hover-bg {
+      opacity: 0;
+      transition: opacity 0.12s ease;
+    }
+    .coin-chart-tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: rgba(15, 20, 29, 0.96);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 8px 11px;
+      font-size: 11.5px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+      z-index: 20;
+      min-width: 145px;
+      display: none;
+      transform: translate(-50%, -100%);
+      will-change: left, top;
+    }
+    .coin-chart-footer {
+      display: flex;
       align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 11px;
+      color: var(--text-muted);
     }
 
-    /* Prize Builder Row */
-    .prize-tier-card {
-      background: var(--card);
+    /* DAILY REGISTRATION SEARCH TOOLBAR */
+    .daily-reg-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+      padding: 10px 14px;
+      background: var(--surface-2);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 12px;
-      margin-bottom: 10px;
+    }
+
+    /* DASHBOARD QUICK ACTIONS */
+    .quick-actions-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .quick-action-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 13px 14px;
+      cursor: pointer;
+      text-align: left;
+      color: var(--text-main);
+      text-decoration: none;
+      transition: border-color 0.14s ease, transform 0.14s ease, background-color 0.14s ease;
+    }
+    .quick-action-card:hover {
+      border-color: var(--primary);
+      background: var(--surface-3);
+      transform: translateY(-1px);
+    }
+    .quick-action-title { font-size: 13px; font-weight: 700; margin-bottom: 3px; display: flex; align-items: center; gap: 7px; }
+    .quick-action-desc { font-size: 11.5px; color: var(--text-muted); }
+
+    /* CARDS & FORMS */
+    .tab-section { display: none; }
+    .tab-section.active { display: block; animation: fadeTab 0.14s ease-out; }
+    @keyframes fadeTab {
+      from { opacity: 0.6; transform: translateY(3px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .card {
+      background: var(--surface-1);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 16px 18px;
+      margin-bottom: 16px;
+    }
+    .card-header-flex {
       display: flex;
-      gap: 10px;
+      justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .card-header-flex h2 { font-size: 15.5px; font-weight: 800; letter-spacing: -0.2px; }
+
+    .filter-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .search-bar {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: white;
+      padding: 8px 12px;
+      border-radius: 9px;
+      font-size: 12.5px;
+      width: 230px;
+      outline: none;
+      transition: border-color 0.14s ease;
+    }
+    .search-bar:focus { border-color: var(--primary); }
+    .filter-select {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: white;
+      padding: 8px 10px;
+      border-radius: 9px;
+      font-size: 12px;
+      outline: none;
+      cursor: pointer;
+      transition: border-color 0.14s ease;
+    }
+    .filter-select:focus { border-color: var(--primary); }
+
+    /* COIN QUICK FILTER BAR */
+    .coin-filter-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 12px;
+      margin-bottom: 12px;
+    }
+    .coin-pills-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .coin-strip-label {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-right: 4px;
+    }
+    .coin-pill-btn {
+      background: var(--surface-1);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 6px 11px;
+      border-radius: 99px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+    .coin-pill-btn:hover {
+      border-color: var(--gold);
+      color: #FFF;
+    }
+    .coin-pill-btn.active {
+      background: rgba(255, 200, 87, 0.16);
+      border-color: rgba(255, 200, 87, 0.55);
+      color: var(--gold);
+    }
+    .coin-filter-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 11.5px;
+      color: var(--text-muted);
     }
 
-    /* -------------------------------------------
-       MOBILE & RESPONSIVE BREAKPOINTS
-       ------------------------------------------- */
-    @media (max-width: 860px) {
-      #sidebar {
-        position: fixed;
-        top: 0; left: 0; bottom: 0;
-        transform: translateX(-100%);
-        box-shadow: 10px 0 30px rgba(0, 0, 0, 0.7);
-      }
-      #sidebar.open {
-        transform: translateX(0);
-      }
-      .sidebar-close-btn { display: inline-block; }
-      .menu-toggle-btn { display: inline-flex; }
-
-      #main {
-        padding: 16px;
-        gap: 16px;
-      }
-      .topbar {
-        flex-direction: column;
-        align-items: stretch;
-      }
-      .topbar .btn {
-        width: 100%;
-      }
+    /* TABLES */
+    .table-container {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      -webkit-overflow-scrolling: touch;
+      margin-top: 4px;
+      background: #0C1018;
     }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 12px; min-width: 640px; }
+    th {
+      background: #111723;
+      color: var(--text-muted);
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    td { padding: 10px 12px; border-bottom: 1px solid rgba(35, 46, 66, 0.72); vertical-align: middle; }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover td { background: rgba(255, 255, 255, 0.025); }
 
-    @media (max-width: 580px) {
-      .page-title { font-size: 18px; }
-      .auth-box { padding: 24px 18px; }
-      .modal-content { padding: 18px 14px; }
-      
-      .prize-tier-card {
-        flex-direction: column;
-        align-items: stretch;
-      }
-      .prize-tier-card .form-control {
-        width: 100% !important;
-      }
-      .prize-tier-card-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-      }
+    /* PAGINATION BAR */
+    .pagination-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .pagination-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .page-btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: white;
+      padding: 5px 10px;
+      border-radius: 7px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+    .page-btn:hover:not(:disabled) { border-color: var(--border-strong); background: var(--surface-3); }
+    .page-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .page-btn.active { background: var(--primary); color: #07090E; border-color: var(--primary); }
 
-      .winner-slot-row-inputs {
-        flex-direction: column !important;
-      }
+    /* BADGES */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .badge-active { background: var(--primary-glow); color: var(--primary); border: 1px solid rgba(0, 230, 118, 0.3); }
+    .badge-banned, .badge-rejected { background: rgba(255, 71, 87, 0.14); color: var(--danger); border: 1px solid rgba(255, 71, 87, 0.3); }
+    .badge-pending { background: rgba(255, 165, 2, 0.14); color: var(--warning); border: 1px solid rgba(255, 165, 2, 0.3); }
+    .badge-info { background: rgba(34, 184, 255, 0.14); color: var(--info); border: 1px solid rgba(34, 184, 255, 0.3); }
+    .badge-offline { background: rgba(142, 156, 178, 0.12); color: var(--text-muted); border: 1px solid var(--border); }
+
+    /* BUTTONS */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 8px 13px;
+      border-radius: 8px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+      transition: opacity 0.14s ease, background-color 0.14s ease, transform 0.1s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--primary); color: #07090E; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary { background: var(--surface-2); color: white; border: 1px solid var(--border); }
+    .btn-secondary:hover { background: var(--surface-3); }
+
+    .btn-action {
+      padding: 5px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      margin-right: 3px;
+      margin-bottom: 2px;
+      transition: opacity 0.12s ease;
+    }
+    .btn-action:hover { opacity: 0.88; }
+    .btn-act-coins { background: var(--primary); color: #07090E; }
+    .btn-act-pass { background: var(--info); color: #071018; }
+    .btn-act-danger { background: var(--danger); color: white; }
+    .btn-act-gray { background: #3B465B; color: white; }
+    .btn-act-warn { background: var(--warning); color: #07090E; }
+
+    .proof-thumb { width: 40px; height: 40px; object-fit: cover; border-radius: 7px; cursor: pointer; border: 1px solid var(--border); }
+
+    /* MODAL */
+    #image-modal, #referral-modal, #notify-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 6, 10, 0.84);
+      z-index: 10000;
+      justify-content: center;
+      align-items: center;
+      padding: 14px;
+    }
+    #image-modal img { max-width: 95vw; max-height: 85vh; border-radius: 10px; border: 1px solid var(--border-strong); }
+    .modal-card {
+      background: var(--surface-1);
+      border: 1px solid var(--border-strong);
+      border-radius: 15px;
+      width: 100%;
+      max-width: 960px;
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+    .modal-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .modal-body { padding: 16px; overflow-y: auto; }
+
+    .master-only { display: none; }
+
+    @media (max-width: 850px) {
+      .sidebar { transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .sidebar-close-btn { display: block; }
+      .main-wrapper { margin-left: 0 !important; width: 100% !important; }
+      .menu-toggle-btn { display: flex; }
+      .content-area { padding: 14px; }
+      .topbar { padding: 8px 14px; }
+      .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+      .coin-chart-kpis { grid-template-columns: repeat(2, 1fr); }
+      .search-bar { width: 100%; }
+      .grid-2col { grid-template-columns: 1fr !important; }
+      .ruby-banner { padding: 14px; }
+      .ruby-title { font-size: 15px; }
     }
   </style>
 </head>
+
 <body>
 
-  <!-- MOBILE SIDEBAR BACKDROP OVERLAY -->
-  <div id="sidebar-overlay" class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
+  <!-- MOBILE BACKDROP -->
+  <div id="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
 
-  <!-- 1. LOGIN OVERLAY -->
-  <div id="auth-screen">
-    <div class="auth-box">
-      <div class="auth-logo">🎰</div>
-      <h2 class="auth-title">Arena Pot Admin</h2>
-      <p class="auth-subtitle">Login to configure prize distributions, pause rounds, or manage history</p>
-      <form id="loginForm" onsubmit="handleLogin(event)">
-        <div class="form-group">
-          <label class="form-label">Username</label>
-          <input type="text" id="adminUser" class="form-control" value="admin" required>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Password</label>
-          <input type="password" id="adminPass" class="form-control" value="admin123" required>
-        </div>
-        <button type="submit" class="btn btn-gold" style="width: 100%; padding: 12px;">
-          Unlock Desk
-        </button>
-      </form>
-    </div>
+  <!-- LIGHTBOX PREVIEW -->
+  <div id="image-modal" onclick="closeImageModal()">
+    <img id="image-modal-src" src="" alt="Proof Preview" onclick="event.stopPropagation()">
   </div>
 
-  <!-- 2. SIDEBAR -->
-  <aside id="sidebar">
-    <div class="brand">
-      <div class="brand-content">
-        <span style="font-size: 26px;">🎰</span>
-        <div class="brand-title">ARENA POT<br><span style="font-size: 11px; color: var(--gold);">ROUND CONTROL</span></div>
-      </div>
-      <button class="sidebar-close-btn" onclick="toggleSidebar(false)">✕</button>
-    </div>
-    <ul class="nav-links">
-      <li class="nav-item active" onclick="handleNavClick('lotteries', event)">📋 Lotteries Manager</li>
-      <li class="nav-item" onclick="openCreateModal(); toggleSidebar(false);">➕ Create New Round</li>
-      <li class="nav-item" onclick="handleNavClick('winners', event)">🏆 Winners History</li>
-    </ul>
-    <div style="padding: 16px; border-top: 1px solid var(--border);">
-      <button class="btn btn-outline" style="width: 100%;" onclick="logout()">
-        🚪 Sign Out
-      </button>
-    </div>
-  </aside>
-
-  <!-- 3. MAIN WORKSPACE -->
-  <main id="main">
-    <div class="topbar">
-      <div class="topbar-header-group">
-        <button class="menu-toggle-btn" onclick="toggleSidebar(true)" aria-label="Open Menu">☰</button>
+  <!-- REFERRED USERS MODAL -->
+  <div id="referral-modal" onclick="closeReferralModal()">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <div class="modal-header">
         <div>
-          <h1 class="page-title">Arena Pot Rounds</h1>
-          <p style="font-size: 12px; color: var(--text-muted); margin-top: 3px;">Configurable schedules, pause controls, prize tiers & history</p>
+          <h3 id="ref-modal-title" style="font-size:15px; font-weight:800;">Referred Players</h3>
+          <p id="ref-modal-subtitle" style="font-size:12px; color:var(--text-muted); margin-top:2px;"></p>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <button id="ref-modal-delete-all-btn" class="btn btn-action btn-act-danger" style="padding:7px 11px; margin:0;" onclick="deleteAllReferralsForModal()">🗑 Delete All Referrals &amp; Clawback</button>
+          <button class="btn btn-secondary" onclick="closeReferralModal()">✕ Close</button>
         </div>
       </div>
-      <button class="btn btn-gold" onclick="openCreateModal()">+ Create New Round</button>
-    </div>
-
-    <!-- LOTTERIES TABLE -->
-    <div id="tab-lotteries" class="tab-pane">
-      <div class="table-container">
-        <div class="table-header">
-          <span style="font-weight: 700;">All Rounds</span>
-          <button class="btn btn-outline btn-sm" onclick="loadLotteries()">Refresh</button>
+      <div class="modal-body">
+        <div class="filter-toolbar" style="margin-bottom: 10px;">
+          <input type="text" id="ref-modal-search" class="search-bar" placeholder="Search referred user..." oninput="debouncedRefUsersSearch()">
         </div>
-        <div class="table-responsive">
-          <table>
+        <div class="table-container">
+          <table id="ref-users-table">
             <thead>
               <tr>
                 <th>ID</th>
-                <th>Title & Schedule</th>
-                <th>Main Prize</th>
-                <th>Winners</th>
-                <th>Seats Sold</th>
-                <th>Price</th>
+                <th>Player</th>
+                <th>Email</th>
+                <th>Coins</th>
+                <th>Streak</th>
                 <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody id="lotteries-tbody">
-              <tr><td colspan="8" style="text-align:center; color:var(--text-muted);">Loading rounds...</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <!-- WINNERS HISTORY LEDGER -->
-    <div id="tab-winners" class="tab-pane" style="display: none;">
-      <div class="table-container">
-        <div class="table-header">
-          <span style="font-weight: 700;">Completed Winners History</span>
-          <button class="btn btn-red btn-sm" onclick="clearAllWinnerHistory()">🗑️ Clear All Winner History</button>
-        </div>
-        <div class="table-responsive">
-          <table>
-            <thead>
-              <tr>
-                <th>Round ID</th>
-                <th>Title</th>
-                <th>Rank</th>
-                <th>Winning Seat</th>
-                <th>Winner Username</th>
-                <th>Prize</th>
-                <th>Published Date</th>
+                <th>Joined</th>
                 <th>Action</th>
               </tr>
             </thead>
-            <tbody id="winners-tbody"></tbody>
+            <tbody></tbody>
           </table>
         </div>
-      </div>
-    </div>
-  </main>
-
-  <!-- MODAL: MANUAL MULTIPLE WINNERS PICKER -->
-  <div id="modal-draw-winners" class="modal">
-    <div class="modal-content">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-        <h2 style="font-size: 17px; font-weight: 800; color: #fff;" id="draw-modal-title">🏆 Pick Round Winners</h2>
-        <button class="btn btn-outline btn-sm" onclick="closeDrawModal()">✕</button>
-      </div>
-
-      <div style="background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 8px; padding: 12px; margin-bottom: 16px;">
-        <p style="font-size: 12px; color: var(--gold); line-height: 1.5;">
-          Choose the winning seat number for each prize rank. Winning players will receive their coin prizes in their wallets immediately upon publishing.
-        </p>
-      </div>
-
-      <!-- SOLD SEATS OVERVIEW -->
-      <div style="margin-bottom: 16px;">
-        <label class="form-label">Available Sold Seats Pool (<span id="sold-count-badge">0</span> sold):</label>
-        <div id="sold-seats-badges" style="display: flex; flex-wrap: wrap; gap: 6px; max-height: 90px; overflow-y: auto; padding: 8px; background: var(--card); border: 1px solid var(--border); border-radius: 8px;"></div>
-      </div>
-
-      <!-- MULTIPLE WINNERS INPUT SLOTS -->
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; flex-wrap: wrap;">
-        <label class="form-label" style="margin: 0;">Configured Winner Positions:</label>
-        <button type="button" class="btn btn-outline btn-sm" onclick="addWinnerSlot()">+ Add Rank</button>
-      </div>
-      <div id="winner-slots-container"></div>
-
-      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border);">
-        <button type="button" class="btn btn-outline" onclick="closeDrawModal()">Cancel</button>
-        <button type="button" class="btn btn-gold" onclick="confirmAndPublishWinners()">Publish Winners</button>
+        <div class="pagination-bar" id="ref-users-pagination"></div>
       </div>
     </div>
   </div>
 
-  <!-- MODAL: CREATE LOTTERY WITH DYNAMIC PRIZE DISTRIBUTION -->
-  <div id="modal-create" class="modal">
-    <div class="modal-content">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-        <h2 style="font-size: 18px; font-weight: 800;">Create Round with Prize Distribution</h2>
-        <button class="btn btn-outline btn-sm" onclick="closeCreateModal()">✕</button>
+  <!-- QUICK NOTIFY USER MODAL -->
+  <div id="notify-modal" onclick="closeNotifyModal()">
+    <div class="modal-card" style="max-width:460px;" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <h3 id="notify-modal-title" style="font-size:15px; font-weight:800;">Send Push Notification</h3>
+          <p id="notify-modal-subtitle" style="font-size:12px; color:var(--text-muted); margin-top:2px;"></p>
+        </div>
+        <button class="btn btn-secondary" onclick="closeNotifyModal()">✕</button>
       </div>
-      <form id="createPotForm" onsubmit="submitCreatePot(event)">
-        <div class="form-group">
-          <label class="form-label">Round Title</label>
-          <input type="text" id="p-title" class="form-control" placeholder="e.g. Weekend Mega Ruby Pot" required>
-        </div>
-        <div class="form-row">
+      <div class="modal-body">
+        <form onsubmit="submitQuickUserNotification(event)">
+          <input type="hidden" id="notify-modal-user-id">
           <div class="form-group">
-            <label class="form-label">Total Seats</label>
-            <input type="number" id="p-seats" class="form-control" value="100" min="2" required>
+            <label>Notification Title</label>
+            <input type="text" id="notify-modal-input-title" placeholder="e.g. Bonus Coins Waiting!" required>
           </div>
           <div class="form-group">
-            <label class="form-label">Ticket Price (Coins)</label>
-            <input type="number" id="p-price" class="form-control" value="50" min="1" required>
+            <label>Message Body</label>
+            <textarea id="notify-modal-input-body" rows="3" placeholder="Write your message..." required></textarea>
           </div>
           <div class="form-group">
-            <label class="form-label">Seat Limit / User</label>
-            <input type="number" id="p-limit" class="form-control" value="0" min="0">
+            <label>Open Screen on Tap (Optional)</label>
+            <select id="notify-modal-input-screen">
+              <option value="">Default (Home)</option>
+              <option value="home">Home</option>
+              <option value="wallet">Wallet</option>
+              <option value="referrals">Referrals</option>
+              <option value="profile">Profile</option>
+            </select>
           </div>
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label class="form-label">Start Date & Time (Local)</label>
-            <input type="datetime-local" id="p-start" class="form-control" required>
-          </div>
-          <div class="form-group">
-            <label class="form-label">End Date & Time (Local)</label>
-            <input type="datetime-local" id="p-end" class="form-control" required>
-          </div>
-        </div>
+          <button type="submit" id="notify-modal-submit-btn" class="btn btn-primary" style="width:100%;">🔔 Send Notification</button>
+        </form>
+      </div>
+    </div>
+  </div>
 
-        <!-- PRIZE DISTRIBUTION BUILDER -->
-        <div style="margin: 20px 0; border-top: 1px solid var(--border); padding-top: 16px;">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px; flex-wrap: wrap;">
-            <div>
-              <span style="font-size: 14px; font-weight: 700; color: #fff;">🏆 Prize Distribution Tiers</span>
-              <p style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">
-                Configure the prizes for each rank. The number of ranks determines total winners.
-              </p>
+  <!-- 1. LOGIN OVERLAY -->
+  <div id="login-overlay">
+    <div class="login-box">
+      <div class="login-brand-pill">🎮 Arena Games Console</div>
+      <h2>Welcome Back</h2>
+      <p>Sign in to manage players, tasks &amp; system</p>
+      <div class="form-group">
+        <label>Admin Username</label>
+        <input type="text" id="admin-user" placeholder="admin" autocomplete="username">
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="admin-pass" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter') attemptLogin()">
+      </div>
+      <button class="btn btn-primary" onclick="attemptLogin()" style="width: 100%; padding: 11px;">Sign In</button>
+      <p id="login-error" style="color: var(--danger); text-align: center; margin-top: 12px; font-size: 12px; display: none;"></p>
+    </div>
+  </div>
+
+  <!-- 2. MAIN APPLICATION -->
+  <div id="admin-content" style="display: none;" class="app-layout">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="app-sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-brand">
+          <div class="brand-logo-mark">🎮</div>
+          <div>
+            <h2>Arena Games</h2>
+            <span>Admin Console</span>
+          </div>
+        </div>
+        <button class="sidebar-close-btn" onclick="toggleSidebar(false)">&times;</button>
+      </div>
+
+      <ul class="nav-list">
+        <div class="nav-label">Operations</div>
+        <li class="nav-item active" id="nav-tab-dashboard" onclick="switchTab('tab-dashboard', this)">
+          <span>📊</span><span>Dashboard</span>
+        </li>
+        <li class="nav-item" id="nav-tab-tasks" onclick="switchTab('tab-tasks', this)">
+          <span>📋</span><span>Task Hub</span>
+          <span class="badge-pill" id="nav-tasks-count">0</span>
+        </li>
+        <li class="nav-item" id="nav-tab-submissions" onclick="switchTab('tab-submissions', this)">
+          <span>📥</span><span>Submissions</span>
+          <span class="badge-pill" id="nav-sub-pending-count" style="color: var(--warning);">0</span>
+        </li>
+
+        <div class="nav-label">Players</div>
+        <li class="nav-item" id="nav-tab-users" onclick="switchTab('tab-users', this)">
+          <span>👥</span><span>Users Registry</span>
+          <span class="badge-pill" id="nav-users-count">0</span>
+        </li>
+        <li class="nav-item" id="nav-tab-referrals" onclick="switchTab('tab-referrals', this)">
+          <span>🤝</span><span>Referrals</span>
+          <span class="badge-pill" id="nav-referrals-count" style="color: var(--info);">0</span>
+        </li>
+        <li class="nav-item" id="nav-tab-notifications" onclick="switchTab('tab-notifications', this)">
+          <span>🔔</span><span>Push Notifications</span>
+        </li>
+
+        <div class="nav-label">Game Modules &amp; Payouts</div>
+        <a class="nav-item" href="https://api.rubylune.com/new-wallet-admin.html" target="_blank" rel="noopener noreferrer">
+          <span>💸</span><span>Withdrawals</span>
+          <span class="badge-pill" style="color: var(--warning);">External ↗</span>
+        </a>
+        <a class="nav-item" href="https://api.rubylune.com/quiz-admin" target="_blank" rel="noopener noreferrer">
+          <span>🧠</span><span>Quiz and Earn</span>
+          <span class="badge-pill" style="color: var(--info);">External ↗</span>
+        </a>
+        <a class="nav-item" href="https://api.rubylune.com/public/offerwall.html" target="_blank" rel="noopener noreferrer">
+          <span>🎁</span><span>Offerwall</span>
+          <span class="badge-pill" style="color: var(--primary);">External ↗</span>
+        </a>
+        <a class="nav-item" href="https://api.rubylune.com/arena" target="_blank" rel="noopener noreferrer">
+          <span>🎟️</span><span>Lottery</span>
+          <span class="badge-pill" style="color: var(--gold);">External ↗</span>
+        </a>
+
+        <div class="nav-label">Settings</div>
+        <li class="nav-item" id="nav-tab-version" onclick="switchTab('tab-version', this)">
+          <span>⚙️</span><span>System Update</span>
+        </li>
+
+        <div class="nav-label master-only">Master Admin</div>
+        <li class="nav-item master-only" id="nav-tab-admins" onclick="switchTab('tab-admins', this)">
+          <span>🛡️</span><span>Admins &amp; Online Time</span>
+        </li>
+        <li class="nav-item master-only" id="nav-tab-logs" onclick="switchTab('tab-activity-logs', this)">
+          <span>📜</span><span>Activity Logs</span>
+        </li>
+      </ul>
+
+      <div class="sidebar-footer">
+        <button class="btn-logout" onclick="logout()">🚪 Sign Out</button>
+      </div>
+    </aside>
+
+    <!-- MAIN BODY -->
+    <div class="main-wrapper">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle-btn" onclick="toggleSidebar(true)">☰</button>
+          <div class="page-title" id="current-page-title">Dashboard Overview</div>
+        </div>
+        <div class="topbar-right">
+          <div class="admin-identity-pill" id="topbar-admin-badge">
+            <span>👤</span>
+            <span id="topbar-admin-name">Loading...</span>
+            <span id="topbar-admin-id" style="color: var(--text-muted);"></span>
+            <span id="topbar-master-tag" class="master-tag" style="display:none;">Master</span>
+          </div>
+          <button id="self-status-btn" class="status-toggle-btn online" onclick="toggleSelfOnlineStatus()" title="Click to toggle Online / Offline">
+            <span id="self-status-dot">🟢</span>
+            <span id="self-status-text">Online</span>
+          </button>
+          <button class="btn btn-primary" onclick="refreshCurrentView()" style="padding: 6px 11px; font-size: 11.5px;">🔄 Refresh</button>
+        </div>
+      </header>
+
+      <main class="content-area">
+        <!-- METRICS -->
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <div class="metric-head">
+              <div class="metric-title">Total Players</div>
+              <span class="metric-icon">👥</span>
             </div>
-            <button type="button" class="btn btn-outline btn-sm" onclick="addPrizeTier()">+ Add Rank</button>
+            <div class="metric-val" id="stat-users">0</div>
           </div>
-          <div id="prize-distribution-container"></div>
+          <div class="metric-card accent-green">
+            <div class="metric-head">
+              <div class="metric-title">New Users Today</div>
+              <span class="metric-icon">✨</span>
+            </div>
+            <div class="metric-val" id="stat-new-users-today" style="color: var(--primary);">0</div>
+          </div>
+          <div class="metric-card accent-green">
+            <div class="metric-head">
+              <div class="metric-title">Coins Pool</div>
+              <span class="metric-icon">🪙</span>
+            </div>
+            <div class="metric-val" id="stat-coins" style="color: var(--gold);">0</div>
+          </div>
+          <div class="metric-card accent-info">
+            <div class="metric-head">
+              <div class="metric-title">Referred Players</div>
+              <span class="metric-icon">🤝</span>
+            </div>
+            <div class="metric-val" id="stat-referred" style="color: var(--info);">0</div>
+          </div>
+          <div class="metric-card accent-warn">
+            <div class="metric-head">
+              <div class="metric-title">Pending Tasks</div>
+              <span class="metric-icon">📥</span>
+            </div>
+            <div class="metric-val" id="stat-tasks" style="color: var(--warning);">0</div>
+          </div>
         </div>
 
-        <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px;">
-          <button type="button" class="btn btn-outline" onclick="closeCreateModal()">Cancel</button>
-          <button type="submit" class="btn btn-gold">Publish Round</button>
-        </div>
-      </form>
+        <!-- TAB 1: DASHBOARD -->
+        <section id="tab-dashboard" class="tab-section active">
+          <!-- RUBY LUNE OWNERS BANNER -->
+          <div class="ruby-banner">
+            <div class="ruby-banner-left">
+              <div class="ruby-emblem">♦️</div>
+              <div>
+                <div class="ruby-kicker">Official Management</div>
+                <div class="ruby-title">Ruby Lune : Owners <span class="owners-highlight">SABEEN RUBY SUBASH69</span></div>
+              </div>
+            </div>
+            <div class="ruby-owner-chips">
+              <span class="owner-chip">👑 SABEEN</span>
+              <span class="owner-chip">♦️ RUBY</span>
+              <span class="owner-chip">♋ SUBASH69</span>
+            </div>
+          </div>
+
+          <!-- 7-DAY DUAL METRICS TRACKER -->
+          <div class="card">
+            <div class="card-header-flex">
+              <div>
+                <h2 id="chart-main-title">🪙 7-Day User Coin Collection</h2>
+                <p id="coin-chart-subtitle" style="font-size:12px; color:var(--text-muted); margin-top:2px;">
+                  Loading 7-day cycle...
+                </p>
+              </div>
+              <div class="chart-controls-group">
+                <div class="chart-mode-toggle" role="group" aria-label="Metric Type">
+                  <button type="button" class="chart-mode-btn active" id="chart-metric-coins" onclick="setChartMetric('coins')">🪙 Coins</button>
+                  <button type="button" class="chart-mode-btn" id="chart-metric-users" onclick="setChartMetric('users')">👥 New Users</button>
+                </div>
+                <div class="chart-mode-toggle" role="group" aria-label="Chart Type">
+                  <button type="button" class="chart-mode-btn active" id="chart-mode-bar" onclick="setCoinChartMode('bar')">📊 Bars</button>
+                  <button type="button" class="chart-mode-btn" id="chart-mode-line" onclick="setCoinChartMode('line')">📈 Line</button>
+                </div>
+                <button type="button" class="btn btn-secondary" onclick="restartCoinCycle7d()" style="padding: 6px 10px; font-size: 11px;" title="Restart 7-day counter back to Day 1">↻ Restart 7d</button>
+              </div>
+            </div>
+
+            <div class="coin-chart-kpis">
+              <div class="coin-kpi-pill">
+                <div class="coin-kpi-label" id="kpi-label-7d-total">7-Day Total</div>
+                <div class="coin-kpi-val" id="coin-7d-total" style="color:var(--primary);">0</div>
+              </div>
+              <div class="coin-kpi-pill">
+                <div class="coin-kpi-label" id="coin-7d-today-label">Today</div>
+                <div class="coin-kpi-val" id="coin-7d-today" style="color:var(--gold);">0</div>
+              </div>
+              <div class="coin-kpi-pill">
+                <div class="coin-kpi-label" id="kpi-label-7d-avg">Daily Average</div>
+                <div class="coin-kpi-val" id="coin-7d-avg" style="color:var(--info);">0</div>
+              </div>
+              <div class="coin-kpi-pill">
+                <div class="coin-kpi-label">Auto-Restart In</div>
+                <div class="coin-kpi-val" id="coin-7d-reset-in" style="color:var(--warning);">7 days</div>
+              </div>
+            </div>
+
+            <div class="coin-chart-wrap" id="coin-chart-wrap" onmouseleave="hideCoinTooltip()">
+              <svg id="coin-chart-svg" class="coin-chart-svg" viewBox="0 0 700 220" preserveAspectRatio="xMidYMid meet"></svg>
+              <div id="coin-chart-tooltip" class="coin-chart-tooltip"></div>
+            </div>
+
+            <div class="coin-chart-footer">
+              <span id="chart-footer-note">🟢 Highlighted bar = Today • Auto-restarts to Day 1 after 7 days complete</span>
+              <span id="coin-chart-peak-text">Peak: —</span>
+            </div>
+
+            <!-- FUNCTION & TOOL: HOW MANY NEW USERS REGISTER IN A DAY -->
+            <div class="daily-reg-strip">
+              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <span style="font-size: 11.5px; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">📅 Check Daily Registrations:</span>
+                <input type="date" id="daily-reg-date-input" class="filter-select" style="padding: 5px 8px; font-size: 11.5px;" onchange="lookupUsersRegisteredByDate(this.value)">
+                <button type="button" class="btn btn-secondary" style="padding: 5px 10px; font-size: 11px;" onclick="checkTodayRegistrations()">Today</button>
+              </div>
+              <div id="daily-reg-result-pill" class="badge badge-info" style="font-size: 11.5px; padding: 6px 12px; font-weight: 800;">
+                Checking daily registrations...
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header-flex" style="margin-bottom: 8px;">
+              <h2>External Portals &amp; Quick Actions</h2>
+              <span class="badge badge-active">⚡ Connected</span>
+            </div>
+            <p style="color: var(--text-muted); font-size: 12.5px;">
+              Fast-access shortcuts to manage tasks, user registries, external wallet payouts, trivia quiz sessions, offerwalls, and arena lotteries.
+            </p>
+
+            <div class="quick-actions-grid">
+              <button class="quick-action-card" onclick="switchTab('tab-users', document.getElementById('nav-tab-users'))">
+                <div class="quick-action-title">👥 Users Registry</div>
+                <div class="quick-action-desc">Search players &amp; filter 5k / 10k / 20k coins</div>
+              </button>
+              <button class="quick-action-card" onclick="switchTab('tab-submissions', document.getElementById('nav-tab-submissions'))">
+                <div class="quick-action-title">📥 Task Submissions</div>
+                <div class="quick-action-desc">Review pending task screenshots &amp; proofs</div>
+              </button>
+              <a class="quick-action-card" href="https://api.rubylune.com/new-wallet-admin.html" target="_blank" rel="noopener noreferrer">
+                <div class="quick-action-title">💸 Withdrawals ↗</div>
+                <div class="quick-action-desc">Open wallet &amp; payouts admin portal</div>
+              </a>
+              <a class="quick-action-card" href="https://api.rubylune.com/quiz-admin" target="_blank" rel="noopener noreferrer">
+                <div class="quick-action-title">🧠 Quiz and Earn ↗</div>
+                <div class="quick-action-desc">Manage trivia questions &amp; reward rules</div>
+              </a>
+              <a class="quick-action-card" href="https://api.rubylune.com/public/offerwall.html" target="_blank" rel="noopener noreferrer">
+                <div class="quick-action-title">🎁 Offerwall ↗</div>
+                <div class="quick-action-desc">Manage offer partners, postbacks &amp; earnings</div>
+              </a>
+              <a class="quick-action-card" href="https://api.rubylune.com/arena" target="_blank" rel="noopener noreferrer">
+                <div class="quick-action-title">🎟️ Lottery ↗</div>
+                <div class="quick-action-desc">Manage arena lottery draws, tickets &amp; winners</div>
+              </a>
+              <button class="quick-action-card" onclick="switchTab('tab-notifications', document.getElementById('nav-tab-notifications'))">
+                <div class="quick-action-title">🔔 Push Notifications</div>
+                <div class="quick-action-desc">Send targeted or broadcast FCM alerts</div>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: TASKS -->
+        <section id="tab-tasks" class="tab-section">
+          <div class="card" style="max-width: 650px;">
+            <div class="card-header-flex"><h2>➕ Create New Task</h2></div>
+            <form onsubmit="handleCreateTask(event)">
+              <div class="form-group">
+                <label>Task Title</label>
+                <input type="text" id="task-title" required placeholder="e.g. Subscribe to YouTube">
+              </div>
+              <div class="grid-2col" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <div class="form-group">
+                  <label>Reward Coins</label>
+                  <input type="number" id="task-coins" min="1" required placeholder="100">
+                </div>
+                <div class="form-group">
+                  <label>Proof Type</label>
+                  <select id="task-proof-type">
+                    <option value="both">Both Screenshot &amp; Text</option>
+                    <option value="screenshot">Screenshot Only</option>
+                    <option value="text">Text Only</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group">
+                <label>Action Link (Optional)</label>
+                <input type="url" id="task-url" placeholder="https://...">
+              </div>
+              <div class="form-group">
+                <label>Instructions</label>
+                <textarea id="task-instructions" rows="2" required placeholder="Describe task steps for users..."></textarea>
+              </div>
+              <button type="submit" id="btn-create-task-submit" class="btn btn-primary" style="width: 100%;">+ Publish Task</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header-flex"><h2>Active Tasks</h2></div>
+            <div class="table-container">
+              <table id="tasks-table">
+                <thead><tr><th>ID</th><th>Title</th><th>Reward</th><th>Type</th><th>Link</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: SUBMISSIONS -->
+        <section id="tab-submissions" class="tab-section">
+          <div class="card">
+            <div class="card-header-flex">
+              <h2>Task Submissions Review</h2>
+              <div class="filter-toolbar">
+                <input type="text" id="sub-search" class="search-bar" placeholder="Search player/task..." oninput="debouncedSubSearch()">
+                <button class="btn btn-primary" id="sub-btn-pending" onclick="setSubmissionsStatus('pending')" style="padding: 6px 10px; font-size: 11px;">Pending</button>
+                <button class="btn btn-secondary" id="sub-btn-approved" onclick="setSubmissionsStatus('approved')" style="padding: 6px 10px; font-size: 11px;">Approved</button>
+                <button class="btn btn-secondary" id="sub-btn-rejected" onclick="setSubmissionsStatus('rejected')" style="padding: 6px 10px; font-size: 11px;">Rejected</button>
+              </div>
+            </div>
+            <div class="table-container">
+              <table id="submissions-table">
+                <thead><tr><th>ID</th><th>Player</th><th>Task</th><th>Proof Text</th><th>Screenshot</th><th>Status</th><th>Action</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <div class="pagination-bar" id="submissions-pagination"></div>
+          </div>
+        </section>
+
+        <!-- TAB 4: USERS -->
+        <section id="tab-users" class="tab-section">
+          <div class="card">
+            <div class="card-header-flex">
+              <h2>Players Registry (All Users)</h2>
+              <div class="filter-toolbar">
+                <input type="text" id="user-search" class="search-bar" placeholder="Search ID, username, email, ref code..." oninput="debouncedUserSearch()">
+                <select id="user-coins-filter" class="filter-select" onchange="onCoinsDropdownChange()">
+                  <option value="all">Coins: All</option>
+                  <option value="5000">Coins: 5,000+</option>
+                  <option value="10000">Coins: 10,000+</option>
+                  <option value="20000">Coins: 20,000+</option>
+                </select>
+                <select id="user-status-filter" class="filter-select" onchange="invalidateCoinsCacheAndLoad(1)">
+                  <option value="all">All Status</option>
+                  <option value="active">Active Only</option>
+                  <option value="banned">Banned Only</option>
+                </select>
+                <select id="user-activity-filter" class="filter-select" onchange="invalidateCoinsCacheAndLoad(1)">
+                  <option value="all">All Activity</option>
+                  <option value="online_now">Active Now (&lt;5m)</option>
+                  <option value="active_24h">Active Last 24h</option>
+                  <option value="inactive_3d">Inactive 3+ Days</option>
+                  <option value="inactive_7d">Inactive 7+ Days</option>
+                  <option value="inactive_30d">Inactive 30+ Days</option>
+                  <option value="fcm_ready">Push Enabled (FCM)</option>
+                </select>
+                <select id="user-sort-select" class="filter-select" onchange="invalidateCoinsCacheAndLoad(1)">
+                  <option value="newest">Sort: Newest</option>
+                  <option value="recently_active">Sort: Recently Active</option>
+                  <option value="most_inactive">Sort: Most Inactive</option>
+                </select>
+                <select id="user-limit-select" class="filter-select" onchange="loadUsersList(1)">
+                  <option value="25">25 / page</option>
+                  <option value="50">50 / page</option>
+                  <option value="100">100 / page</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- QUICK COIN SEARCH PILLS -->
+            <div class="coin-filter-strip">
+              <div class="coin-pills-group">
+                <span class="coin-strip-label">🪙 Coins Search:</span>
+                <button type="button" class="coin-pill-btn active" data-coins="all" onclick="setCoinsFilter('all')">All Coins</button>
+                <button type="button" class="coin-pill-btn" data-coins="5000" onclick="setCoinsFilter('5000')">🪙 5,000 Coins</button>
+                <button type="button" class="coin-pill-btn" data-coins="10000" onclick="setCoinsFilter('10000')">🪙 10,000 Coins</button>
+                <button type="button" class="coin-pill-btn" data-coins="20000" onclick="setCoinsFilter('20000')">🪙 20,000 Coins</button>
+              </div>
+              <div class="coin-filter-meta">
+                <span id="coin-filter-status-text">Showing all coin balances</span>
+                <select id="user-coins-match-mode" class="filter-select" style="padding:5px 8px; font-size:11px;" onchange="invalidateCoinsCacheAndLoad(1)">
+                  <option value="gte">At least (≥)</option>
+                  <option value="exact">Exact (=)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="table-container">
+              <table id="users-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Player</th>
+                    <th>Email</th>
+                    <th>Coins</th>
+                    <th>Streak</th>
+                    <th>Last Active / Inactive</th>
+                    <th>Referred By</th>
+                    <th>Referrals</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <div class="pagination-bar" id="users-pagination"></div>
+          </div>
+        </section>
+
+        <!-- TAB 4B: REFERRALS SECTION -->
+        <section id="tab-referrals" class="tab-section">
+          <div class="card">
+            <div class="card-header-flex">
+              <div>
+                <h2>Referral Network</h2>
+                <p id="referrals-summary-text" style="font-size:12px; color:var(--text-muted); margin-top:2px;">
+                  View referred users or delete referrals and claw back commission + 100 bonus coins per referral.
+                </p>
+              </div>
+              <div class="filter-toolbar">
+                <input type="text" id="referrals-search" class="search-bar" placeholder="Search referrer username or code..." oninput="debouncedReferralsSearch()">
+                <select id="referrals-limit-select" class="filter-select" onchange="loadReferralsList(1)">
+                  <option value="25">25 / page</option>
+                  <option value="50">50 / page</option>
+                  <option value="100">100 / page</option>
+                </select>
+              </div>
+            </div>
+            <div class="table-container">
+              <table id="referrals-table">
+                <thead>
+                  <tr>
+                    <th>Referrer ID</th>
+                    <th>Referrer</th>
+                    <th>Referral Code</th>
+                    <th>Total Referred</th>
+                    <th>Active Referred</th>
+                    <th>Ref Tx Coins</th>
+                    <th>Referrer Balance</th>
+                    <th>Last Referral</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <div class="pagination-bar" id="referrals-pagination"></div>
+          </div>
+        </section>
+
+        <!-- TAB 5: PUSH NOTIFICATIONS -->
+        <section id="tab-notifications" class="tab-section">
+          <div class="metrics-grid" style="margin-bottom:16px;">
+            <div class="metric-card accent-green">
+              <div class="metric-head"><div class="metric-title">FCM Reachable Users</div><span class="metric-icon">🔔</span></div>
+              <div class="metric-val" id="notif-stat-fcm" style="color:var(--primary);">0</div>
+            </div>
+            <div class="metric-card accent-info">
+              <div class="metric-head"><div class="metric-title">Active (24h)</div><span class="metric-icon">🟢</span></div>
+              <div class="metric-val" id="notif-stat-active" style="color:var(--info);">0</div>
+            </div>
+            <div class="metric-card accent-warn">
+              <div class="metric-head"><div class="metric-title">Inactive 3+ Days</div><span class="metric-icon">⏳</span></div>
+              <div class="metric-val" id="notif-stat-in3" style="color:var(--warning);">0</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-head"><div class="metric-title">Inactive 7+ Days</div><span class="metric-icon">⚠️</span></div>
+              <div class="metric-val" id="notif-stat-in7" style="color:var(--danger);">0</div>
+            </div>
+          </div>
+
+          <div class="card" style="max-width:680px;">
+            <div class="card-header-flex">
+              <h2>🔔 Send Firebase Push Notification</h2>
+            </div>
+            <form onsubmit="handleSendPushNotification(event)">
+              <div class="grid-2col" style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                <div class="form-group">
+                  <label>Target Audience</label>
+                  <select id="notif-target-mode" onchange="toggleNotifTargetInput()">
+                    <option value="all">All Users (with FCM)</option>
+                    <option value="inactive_3d">Inactive Users (3+ Days)</option>
+                    <option value="inactive_7d">Inactive Users (7+ Days)</option>
+                    <option value="inactive_30d">Inactive Users (30+ Days)</option>
+                    <option value="active_24h">Active Users (Last 24h)</option>
+                    <option value="specific_user">Specific User (ID or @username)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>Open Screen on Tap</label>
+                  <select id="notif-screen">
+                    <option value="">Default (Home)</option>
+                    <option value="home">Home</option>
+                    <option value="wallet">Wallet</option>
+                    <option value="referrals">Referrals</option>
+                    <option value="profile">Profile</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group" id="notif-specific-user-group" style="display:none;">
+                <label>User ID or Username (Select from list or type)</label>
+                <input type="text" id="notif-specific-user" list="fcm-users-datalist" placeholder="e.g. 42 or @john">
+                <datalist id="fcm-users-datalist"></datalist>
+              </div>
+
+              <div class="form-group">
+                <label>Notification Title</label>
+                <input type="text" id="notif-title" placeholder="e.g. Claim Today's Rewards!" required>
+              </div>
+              <div class="form-group">
+                <label>Message Body</label>
+                <textarea id="notif-body" rows="3" placeholder="Enter your notification message..." required></textarea>
+              </div>
+              <button type="submit" id="notif-send-btn" class="btn btn-primary" style="width:100%;">🚀 Send Push Notification</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header-flex">
+              <div>
+                <h2>🔔 Users With Push Notifications Enabled (FCM)</h2>
+                <p style="font-size:12px; color:var(--text-muted); margin-top:2px;">
+                  Click <strong>🎯 Target</strong> to fill the form above, or <strong>🔔 Notify</strong> to send immediately.
+                </p>
+              </div>
+              <div class="filter-toolbar">
+                <input type="text" id="fcm-users-search" class="search-bar" placeholder="Filter by @username, name, ID..." oninput="renderFcmUsersTable()">
+                <button class="btn btn-secondary" onclick="loadNotificationsTab()" style="font-size:11px;">🔄 Reload</button>
+              </div>
+            </div>
+            <div class="table-container" style="max-height:360px; overflow-y:auto;">
+              <table id="fcm-enabled-users-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Username &amp; Name</th>
+                    <th>Email</th>
+                    <th>Last Active / Inactive</th>
+                    <th>FCM Registered</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header-flex">
+              <h2>Recent Push Notifications</h2>
+              <button class="btn btn-secondary" onclick="loadNotificationsTab()" style="font-size:11px;">🔄 Reload</button>
+            </div>
+            <div class="table-container">
+              <table id="notifications-history-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Time</th>
+                    <th>Admin</th>
+                    <th>Target</th>
+                    <th>Title &amp; Message</th>
+                    <th>Delivered</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 6: CONFIG -->
+        <section id="tab-version" class="tab-section">
+          <div class="card" style="max-width: 480px;">
+            <div class="card-header-flex"><h2>App Version Control</h2></div>
+            <div class="form-group">
+              <label>Minimum Version Required</label>
+              <input type="text" id="config-min" value="1.0.0">
+            </div>
+            <div class="form-group">
+              <label>Store Redirect Link</label>
+              <input type="text" id="config-url">
+            </div>
+            <div class="form-group">
+              <label>Force Update</label>
+              <select id="config-force">
+                <option value="true">Active (true)</option>
+                <option value="false">Inactive (false)</option>
+              </select>
+            </div>
+            <button class="btn btn-primary" onclick="updateSystemConfig()" style="width: 100%;">Save Version Settings</button>
+          </div>
+        </section>
+
+        <!-- TAB 7: ADMINS & ONLINE TIME (MASTER ADMIN ONLY) -->
+        <section id="tab-admins" class="tab-section">
+          <div class="card" style="max-width: 520px;">
+            <div class="card-header-flex"><h2>Create Admin Staff</h2></div>
+            <form onsubmit="handleCreateAdmin(event)">
+              <div class="grid-2col" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <div class="form-group">
+                  <label>Username</label>
+                  <input type="text" id="new-admin-user" required>
+                </div>
+                <div class="form-group">
+                  <label>Full Name</label>
+                  <input type="text" id="new-admin-name" placeholder="Staff Name">
+                </div>
+              </div>
+              <div class="form-group">
+                <label>Password (min 6 chars)</label>
+                <input type="password" id="new-admin-pass" minlength="6" required>
+              </div>
+              <button type="submit" class="btn btn-primary" style="width: 100%;">+ Create Admin</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header-flex">
+              <div>
+                <h2>Admin Credentials &amp; Online Time</h2>
+                <p style="font-size:12px; color:var(--text-muted); margin-top:2px;">
+                  Monitor each admin's online/offline status, online time, change passwords, or view their activity logs.
+                </p>
+              </div>
+              <button class="btn btn-secondary" onclick="loadAdminUsersList()" style="font-size: 11px;">🔄 Reload Admins</button>
+            </div>
+            <div class="table-container">
+              <table id="admins-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Username</th>
+                    <th>Name</th>
+                    <th>Status</th>
+                    <th>Today Online</th>
+                    <th>Total Online</th>
+                    <th>Last Login</th>
+                    <th>Actions Done</th>
+                    <th>Controls</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 8: ADMIN ACTIVITY LOGS (MASTER ADMIN ONLY) -->
+        <section id="tab-activity-logs" class="tab-section">
+          <div class="card">
+            <div class="card-header-flex">
+              <div>
+                <h2>Admin Activity Logs</h2>
+                <p style="font-size:12px; color:var(--text-muted); margin-top:2px;">
+                  Audit every task approval/rejection, coin edit, password change, referral deletion, ban, notification, and login.
+                </p>
+              </div>
+              <div class="filter-toolbar">
+                <input type="text" id="logs-search" class="search-bar" placeholder="Search target or details..." oninput="debouncedLogsSearch()">
+                <select id="logs-admin-filter" class="filter-select" onchange="loadActivityLogs(1)">
+                  <option value="all">All Admins</option>
+                </select>
+                <select id="logs-action-filter" class="filter-select" onchange="loadActivityLogs(1)">
+                  <option value="ALL">All Actions</option>
+                  <option value="TASK_APPROVED">Task Approved</option>
+                  <option value="TASK_REJECTED">Task Rejected</option>
+                  <option value="TASK_CREATED">Task Created</option>
+                  <option value="TASK_UPDATED">Task Updated</option>
+                  <option value="TASK_DELETED">Task Deleted</option>
+                  <option value="USER_COINS_CHANGED">User Coin Changed</option>
+                  <option value="USER_PASSWORD_CHANGED">User PW Changed</option>
+                  <option value="USER_BANNED">User Banned</option>
+                  <option value="USER_UNBANNED">User Unbanned</option>
+                  <option value="USER_DELETED">User Deleted</option>
+                  <option value="NOTIFICATION_SENT_USER">Notification (User)</option>
+                  <option value="NOTIFICATION_SENT_ALL">Notification (Broadcast)</option>
+                  <option value="REFERRALS_PURGED">All Referrals Deleted</option>
+                  <option value="REFERRAL_USER_DELETED">Referred User Deleted</option>
+                  <option value="CONFIG_UPDATED">Config Updated</option>
+                  <option value="ADMIN_CREATED">Admin Created</option>
+                  <option value="ADMIN_PASSWORD_CHANGED">Admin PW Changed</option>
+                  <option value="ADMIN_DELETED">Admin Deleted</option>
+                  <option value="ADMIN_LOGIN">Admin Login</option>
+                  <option value="ADMIN_LOGOUT">Admin Logout</option>
+                  <option value="STATUS_ONLINE">Went Online</option>
+                  <option value="STATUS_OFFLINE">Went Offline</option>
+                </select>
+              </div>
+            </div>
+            <div class="table-container">
+              <table id="activity-logs-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Time</th>
+                    <th>Admin</th>
+                    <th>Action</th>
+                    <th>Target</th>
+                    <th>Details</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <div class="pagination-bar" id="logs-pagination"></div>
+          </div>
+        </section>
+
+      </main>
     </div>
   </div>
 
   <script>
-    const API_BASE = '/api/arena-pot';
-    let adminToken = localStorage.getItem('arena_pot_admin_token') || '';
-    let currentDrawLotteryId = null;
-    let currentLotterySoldTickets = [];
-    let rankCounter = 1;
-    let createPrizeRankCounter = 1;
+    const API_BASE = "/api/admin";
 
-    window.addEventListener('DOMContentLoaded', () => {
-      if (adminToken) {
-        document.getElementById('auth-screen').style.display = 'none';
-        loadLotteries();
+    let currentAdmin = null;
+    let activeTabId = 'tab-dashboard';
+    let heartbeatTimer = null;
+    let liveDurationTimer = null;
+    let adminsCache = [];
+    let adminsLoadedAt = 0;
+    let fcmUsersCache = [];
+    let recentUsersForRegStats = [];
+
+    // Pagination & filter state
+    let currentUsersPage = 1;
+    let currentReferralsPage = 1;
+    let currentRefUsersReferrerId = null;
+    let currentRefUsersReferrerName = '';
+    let currentRefUsersPage = 1;
+    let currentSubStatus = 'pending';
+    let currentSubPage = 1;
+    let currentLogsPage = 1;
+
+    // 7-day chart state
+    let coinChartAbortController = null;
+    let coinChartData = null;
+    let userRegChartData = null;
+    let currentChartMetric = 'coins'; // 'coins' | 'users'
+    let coinChartMode = 'bar';
+    const COIN_CYCLE_STORAGE_KEY = 'arena_coin_cycle_7d_v1';
+    const REG_CYCLE_STORAGE_KEY = 'arena_user_reg_cycle_7d_v1';
+
+    // Fast filtering state
+    let usersAbortController = null;
+    let coinsFilterCache = { key: null, users: [] };
+
+    // Debounce timers
+    let userSearchTimer = null;
+    let refSearchTimer = null;
+    let refUsersSearchTimer = null;
+    let subSearchTimer = null;
+    let logsSearchTimer = null;
+
+    function esc(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatDuration(totalSeconds) {
+      const sec = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      if (h > 0) return `${h}h ${m}m ${s}s`;
+      if (m > 0) return `${m}m ${s}s`;
+      return `${s}s`;
+    }
+
+    function formatDate(isoStr) {
+      if (!isoStr) return '—';
+      const d = new Date(isoStr.includes('T') ? isoStr : isoStr.replace(' ', 'T') + 'Z');
+      if (isNaN(d.getTime())) return esc(isoStr);
+      return d.toLocaleString();
+    }
+
+    function formatCompactCoins(val) {
+      const n = Number(val) || 0;
+      if (n >= 1000000) return (n / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
+      if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
+      return String(n);
+    }
+
+    function formatActivityStatus(isoStr) {
+      if (!isoStr) return { html: '<span class="badge badge-offline">Unknown</span>', title: '' };
+      const d = new Date(isoStr.includes('T') ? isoStr : isoStr.replace(' ', 'T') + 'Z');
+      if (isNaN(d.getTime())) return { html: esc(isoStr), title: '' };
+
+      const diffSec = Math.max(0, Math.floor((Date.now() - d.getTime()) / 1000));
+      const exactTitle = d.toLocaleString();
+
+      if (diffSec < 300) {
+        return { html: `<span class="badge badge-active" title="${esc(exactTitle)}">🟢 Active now</span>`, title: exactTitle };
       }
-    });
+      const mins = Math.floor(diffSec / 60);
+      if (mins < 60) {
+        return { html: `<span style="color:var(--primary); font-weight:700;" title="${esc(exactTitle)}">${mins}m ago</span>`, title: exactTitle };
+      }
+      const hours = Math.floor(mins / 60);
+      if (hours < 24) {
+        return { html: `<span style="color:var(--info); font-weight:700;" title="${esc(exactTitle)}">${hours}h ${mins % 60}m ago</span>`, title: exactTitle };
+      }
+      const days = Math.floor(hours / 24);
+      const remHours = hours % 24;
+      const color = days >= 7 ? 'var(--danger)' : 'var(--warning)';
+      return {
+        html: `<span style="color:${color}; font-weight:700;" title="${esc(exactTitle)}">Inactive ${days}d ${remHours}h</span><br><span style="font-size:10px; color:var(--text-muted);">${esc(exactTitle)}</span>`,
+        title: exactTitle
+      };
+    }
 
-    // Mobile Sidebar Drawer Controller
+    function getHeaders() {
+      return {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${localStorage.getItem('admin_token')}`
+      };
+    }
+
     function toggleSidebar(open) {
-      const sidebar = document.getElementById('sidebar');
-      const overlay = document.getElementById('sidebar-overlay');
+      const sidebar = document.getElementById('app-sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
       if (open) {
         sidebar.classList.add('open');
-        overlay.classList.add('active');
+        backdrop.style.display = 'block';
       } else {
         sidebar.classList.remove('open');
-        overlay.classList.remove('active');
+        backdrop.style.display = 'none';
       }
     }
 
-    function handleNavClick(tabId, ev) {
-      switchTab(tabId, ev.currentTarget);
-      toggleSidebar(false);
+    function openImageModal(src) {
+      document.getElementById('image-modal-src').src = src;
+      document.getElementById('image-modal').style.display = 'flex';
     }
 
-    function toLocalDatetimeInput(date) {
-      const pad = (n) => String(n).padStart(2, '0');
-      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    function closeImageModal() {
+      document.getElementById('image-modal').style.display = 'none';
+      document.getElementById('image-modal-src').src = '';
     }
 
-    async function handleLogin(e) {
-      e.preventDefault();
-      const u = document.getElementById('adminUser').value;
-      const p = document.getElementById('adminPass').value;
+    function renderPagination(containerId, page, totalPages, totalItems, onPageFnName) {
+      const el = document.getElementById(containerId);
+      if (!el) return;
+      if (totalItems === 0) {
+        el.innerHTML = `<span>0 records</span>`;
+        return;
+      }
 
+      const startPage = Math.max(1, page - 2);
+      const endPage = Math.min(totalPages, page + 2);
+      let pageButtons = '';
+
+      if (startPage > 1) {
+        pageButtons += `<button class="page-btn" onclick="${onPageFnName}(1)">1</button>`;
+        if (startPage > 2) pageButtons += `<span>...</span>`;
+      }
+
+      for (let p = startPage; p <= endPage; p++) {
+        pageButtons += `<button class="page-btn ${p === page ? 'active' : ''}" onclick="${onPageFnName}(${p})">${p}</button>`;
+      }
+
+      if (endPage < totalPages) {
+        if (endPage < totalPages - 1) pageButtons += `<span>...</span>`;
+        pageButtons += `<button class="page-btn" onclick="${onPageFnName}(${totalPages})">${totalPages}</button>`;
+      }
+
+      el.innerHTML = `
+        <span>Page <strong>${page}</strong> of <strong>${totalPages}</strong> (${totalItems.toLocaleString()} total)</span>
+        <div class="pagination-controls">
+          <button class="page-btn" ${page <= 1 ? 'disabled' : ''} onclick="${onPageFnName}(${page - 1})">◀ Prev</button>
+          ${pageButtons}
+          <button class="page-btn" ${page >= totalPages ? 'disabled' : ''} onclick="${onPageFnName}(${page + 1})">Next ▶</button>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // AUTHENTICATION & SESSION
+    // =========================================================================
+    function applyAdminIdentityUI() {
+      if (!currentAdmin) return;
+      document.getElementById('topbar-admin-name').innerText = `@${currentAdmin.username}`;
+      document.getElementById('topbar-admin-id').innerText = `(ID #${currentAdmin.id})`;
+      document.getElementById('topbar-master-tag').style.display = currentAdmin.is_master ? 'inline-block' : 'none';
+
+      document.querySelectorAll('.master-only').forEach(el => {
+        el.style.display = currentAdmin.is_master ? '' : 'none';
+      });
+
+      const btn = document.getElementById('self-status-btn');
+      const dot = document.getElementById('self-status-dot');
+      const txt = document.getElementById('self-status-text');
+
+      if (currentAdmin.is_online) {
+        btn.className = 'status-toggle-btn online';
+        dot.innerText = '🟢';
+        txt.innerText = 'Online';
+      } else {
+        btn.className = 'status-toggle-btn offline';
+        dot.innerText = '⚪';
+        txt.innerText = 'Offline';
+      }
+    }
+
+    function startHeartbeat() {
+      stopHeartbeat();
+      heartbeatTimer = setInterval(async () => {
+        if (!currentAdmin || !currentAdmin.is_online) return;
+        try {
+          const res = await fetch(`${API_BASE}/heartbeat`, {
+            method: 'POST',
+            headers: getHeaders()
+          });
+          if (res.ok) {
+            const data = await res.json();
+            currentAdmin.is_online = !!data.is_online;
+            currentAdmin.total_online_seconds = data.total_online_seconds;
+            currentAdmin.daily_online_seconds = data.daily_online_seconds;
+            applyAdminIdentityUI();
+          }
+        } catch (_) {}
+      }, 60000);
+    }
+
+    function stopHeartbeat() {
+      if (heartbeatTimer) {
+        clearInterval(heartbeatTimer);
+        heartbeatTimer = null;
+      }
+    }
+
+    async function toggleSelfOnlineStatus() {
+      if (!currentAdmin) return;
+      const nextOnline = !currentAdmin.is_online;
       try {
-        const res = await fetch(`${API_BASE}/admin/login`, {
+        const res = await fetch(`${API_BASE}/status`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username: u, password: p })
+          headers: getHeaders(),
+          body: JSON.stringify({ is_online: nextOnline })
         });
         const data = await res.json();
-        if (data.success && data.token) {
-          adminToken = data.token;
-          localStorage.setItem('arena_pot_admin_token', adminToken);
-          document.getElementById('auth-screen').style.display = 'none';
-          loadLotteries();
+        if (res.ok && data.success) {
+          currentAdmin.is_online = !!data.is_online;
+          currentAdmin.total_online_seconds = data.total_online_seconds;
+          currentAdmin.daily_online_seconds = data.daily_online_seconds;
+          applyAdminIdentityUI();
+          if (activeTabId === 'tab-admins') loadAdminUsersList();
+        }
+      } catch (_) {
+        alert('Failed to update online status');
+      }
+    }
+
+    async function attemptLogin() {
+      const username = document.getElementById('admin-user').value.trim();
+      const password = document.getElementById('admin-pass').value.trim();
+      const errorMsg = document.getElementById('login-error');
+      errorMsg.style.display = 'none';
+
+      try {
+        const res = await fetch(`${API_BASE}/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password })
+        });
+        const data = await res.json();
+        if (res.status === 200 && data.token) {
+          localStorage.setItem('admin_token', data.token);
+          currentAdmin = data.admin || null;
+          checkSession();
         } else {
-          alert(data.error || 'Login failed');
+          errorMsg.innerText = data.error || "Login failed";
+          errorMsg.style.display = "block";
+        }
+      } catch (_) {
+        errorMsg.innerText = "Cannot connect to server";
+        errorMsg.style.display = "block";
+      }
+    }
+
+    async function checkSession() {
+      const token = localStorage.getItem('admin_token');
+      if (!token) {
+        stopHeartbeat();
+        document.getElementById('login-overlay').style.display = 'flex';
+        document.getElementById('admin-content').style.display = 'none';
+        return;
+      }
+
+      try {
+        const res = await fetch(`${API_BASE}/me`, { headers: getHeaders() });
+        if (res.status === 401 || res.status === 403) {
+          return clearSessionLocal();
+        }
+        currentAdmin = await res.json();
+        document.getElementById('login-overlay').style.display = 'none';
+        document.getElementById('admin-content').style.display = 'flex';
+        applyAdminIdentityUI();
+        startHeartbeat();
+        loadDashboardStats();
+      } catch (_) {
+        document.getElementById('login-overlay').style.display = 'none';
+        document.getElementById('admin-content').style.display = 'flex';
+        loadDashboardStats();
+      }
+    }
+
+    function clearSessionLocal() {
+      stopHeartbeat();
+      if (liveDurationTimer) clearInterval(liveDurationTimer);
+      localStorage.removeItem('admin_token');
+      currentAdmin = null;
+      document.getElementById('login-overlay').style.display = 'flex';
+      document.getElementById('admin-content').style.display = 'none';
+    }
+
+    async function logout() {
+      try {
+        await fetch(`${API_BASE}/logout`, { method: 'POST', headers: getHeaders() });
+      } catch (_) {}
+      clearSessionLocal();
+    }
+
+    // =========================================================================
+    // NAVIGATION & REFRESH
+    // =========================================================================
+    function switchTab(tabId, element) {
+      activeTabId = tabId;
+      document.querySelectorAll('.tab-section').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+
+      const target = document.getElementById(tabId);
+      if (target) target.classList.add('active');
+      if (element) {
+        element.classList.add('active');
+        const label = element.querySelector('span:nth-child(2)');
+        if (label) document.getElementById('current-page-title').innerText = label.innerText;
+      }
+
+      if (window.innerWidth <= 850) toggleSidebar(false);
+
+      if (tabId === 'tab-dashboard') loadDashboardStats();
+      if (tabId === 'tab-users') loadUsersList(currentUsersPage);
+      if (tabId === 'tab-referrals') loadReferralsList(currentReferralsPage);
+      if (tabId === 'tab-tasks') loadTasksList();
+      if (tabId === 'tab-submissions') loadSubmissionsList(currentSubPage);
+      if (tabId === 'tab-notifications') loadNotificationsTab();
+      if (tabId === 'tab-version') loadConfig();
+      if (tabId === 'tab-admins') loadAdminUsersList();
+      if (tabId === 'tab-activity-logs') loadActivityLogs(currentLogsPage);
+    }
+
+    function refreshCurrentView() {
+      loadDashboardStats();
+      coinsFilterCache = { key: null, users: [] };
+      if (activeTabId === 'tab-users') loadUsersList(currentUsersPage);
+      if (activeTabId === 'tab-referrals') loadReferralsList(currentReferralsPage);
+      if (activeTabId === 'tab-tasks') loadTasksList();
+      if (activeTabId === 'tab-submissions') loadSubmissionsList(currentSubPage);
+      if (activeTabId === 'tab-notifications') loadNotificationsTab();
+      if (activeTabId === 'tab-version') loadConfig();
+      if (activeTabId === 'tab-admins') loadAdminUsersList();
+      if (activeTabId === 'tab-activity-logs') loadActivityLogs(currentLogsPage);
+    }
+
+    async function loadDashboardStats() {
+      try {
+        const res = await fetch(`${API_BASE}/dashboard`, { headers: getHeaders() });
+        if (res.status === 401 || res.status === 403) return clearSessionLocal();
+        const stats = await res.json();
+
+        document.getElementById('stat-users').innerText = (stats.totalUsers || 0).toLocaleString();
+        document.getElementById('stat-coins').innerText = (stats.totalCoins || 0).toLocaleString();
+        document.getElementById('stat-referred').innerText = (stats.totalReferredUsers || 0).toLocaleString();
+        document.getElementById('stat-tasks').innerText = stats.pendingTasks || 0;
+
+        document.getElementById('nav-users-count').innerText = stats.totalUsers || 0;
+        document.getElementById('nav-referrals-count').innerText = stats.totalReferredUsers || 0;
+        document.getElementById('nav-tasks-count').innerText = stats.activeTasks || 0;
+        document.getElementById('nav-sub-pending-count').innerText = stats.pendingTasks || 0;
+
+        // Fetch recent users using auto-paginated loader (does not stop at 100)
+        await loadRecentRegistrationsCache();
+
+        if (activeTabId === 'tab-dashboard') {
+          loadCoinChart7d(stats.totalCoins || 0);
+          checkTodayRegistrations();
+        }
+      } catch (_) {}
+    }
+
+    // =========================================================================
+    // DAILY NEW USER REGISTRATIONS TRACKER & FUNCTION (UNCAPPED & MULTI-PAGE)
+    // =========================================================================
+    function toLocalDateStr(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function extractLocalDateStr(isoOrSqlStr) {
+      if (!isoOrSqlStr) return '';
+      const str = String(isoOrSqlStr).trim();
+      const iso = str.includes('T') ? (str.endsWith('Z') ? str : str + 'Z') : str.replace(' ', 'T') + 'Z';
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) {
+        const m = str.match(/\d{4}-\d{2}-\d{2}/);
+        return m ? m[0] : '';
+      }
+      return toLocalDateStr(d);
+    }
+
+    function countUsersInCache(dateStr) {
+      let count = 0;
+      for (let i = 0; i < recentUsersForRegStats.length; i++) {
+        if (extractLocalDateStr(recentUsersForRegStats[i].created_at) === dateStr) {
+          count++;
+        }
+      }
+      return count;
+    }
+
+    /**
+     * SMART MULTI-PAGE LOADER:
+     * Continues fetching beyond 100 users so counts like 150, 300, 500+ are accurate
+     * Stops automatically once registrations are older than 7 days ago.
+     */
+    async function loadRecentRegistrationsCache() {
+      recentUsersForRegStats = [];
+      const todayStr = toLocalDateStr(new Date());
+      const minDateThreshold = addDaysStr(todayStr, -7);
+
+      try {
+        let page = 1;
+        let keepFetching = true;
+        const maxPages = 30; // Supports up to 3,000 recent registrations smoothly
+
+        while (keepFetching && page <= maxPages) {
+          const res = await fetch(`${API_BASE}/users?page=${page}&limit=100&sort=newest`, { headers: getHeaders() });
+          if (!res.ok) break;
+
+          const data = await res.json();
+          const pageUsers = data.users || [];
+          if (pageUsers.length === 0) break;
+
+          recentUsersForRegStats.push(...pageUsers);
+
+          const lastUser = pageUsers[pageUsers.length - 1];
+          const lastDate = extractLocalDateStr(lastUser?.created_at);
+
+          // Stop if the oldest user on this page is older than the 7-day cycle,
+          // or if fewer than 100 users were returned (meaning no more pages)
+          if ((lastDate && lastDate < minDateThreshold) || pageUsers.length < 100 || (data.totalPages && page >= data.totalPages)) {
+            keepFetching = false;
+          } else {
+            page++;
+          }
         }
       } catch (err) {
-        alert('Cannot connect: ' + err.message);
+        console.error("Error loading recent registrations:", err);
+      }
+
+      // Calculate how many registered today
+      const todayCount = countUsersInCache(todayStr);
+      const statToday = document.getElementById('stat-new-users-today');
+      if (statToday) statToday.innerText = `+${todayCount.toLocaleString()}`;
+    }
+
+    /**
+     * Primary Function: Calculates how many new users registered on any given day.
+     * @param {string} [dateStr] - YYYY-MM-DD (Defaults to today)
+     * @returns {Promise<number>} Count of registered users
+     */
+    async function getNewUsersInDay(dateStr) {
+      if (!dateStr) dateStr = toLocalDateStr(new Date());
+
+      // 1. Try direct API endpoint if supported on backend
+      try {
+        const res = await fetch(`${API_BASE}/registrations-count?date=${encodeURIComponent(dateStr)}`, {
+          headers: getHeaders()
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (typeof data.count === 'number') return data.count;
+        }
+      } catch (_) {}
+
+      // 2. If cache is empty, load it first
+      if (recentUsersForRegStats.length === 0) {
+        await loadRecentRegistrationsCache();
+      }
+
+      return countUsersInCache(dateStr);
+    }
+
+    // Expose directly to window for console/script usage
+    window.getNewUsersInDay = getNewUsersInDay;
+
+    async function lookupUsersRegisteredByDate(dateStr) {
+      if (!dateStr) return;
+      const pill = document.getElementById('daily-reg-result-pill');
+      if (pill) pill.innerText = `Calculating for ${dateStr}...`;
+
+      // If requested date is older than cached range, fetch further pages
+      const oldestCached = recentUsersForRegStats[recentUsersForRegStats.length - 1];
+      const oldestDate = oldestCached ? extractLocalDateStr(oldestCached.created_at) : '';
+
+      if (dateStr < oldestDate && recentUsersForRegStats.length < 3000) {
+        let page = Math.floor(recentUsersForRegStats.length / 100) + 1;
+        while (page <= 35) {
+          try {
+            const res = await fetch(`${API_BASE}/users?page=${page}&limit=100&sort=newest`, { headers: getHeaders() });
+            if (!res.ok) break;
+            const data = await res.json();
+            const pageUsers = data.users || [];
+            if (pageUsers.length === 0) break;
+            recentUsersForRegStats.push(...pageUsers);
+            const lastD = extractLocalDateStr(pageUsers[pageUsers.length - 1]?.created_at);
+            if (lastD && lastD < dateStr) break;
+            page++;
+          } catch (_) {
+            break;
+          }
+        }
+      }
+
+      const count = await getNewUsersInDay(dateStr);
+      const [y, m, d] = dateStr.split('-');
+      const dt = new Date(Number(y), Number(m) - 1, Number(d));
+      const formatted = dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+
+      if (pill) {
+        pill.className = count > 0 ? 'badge badge-active' : 'badge badge-offline';
+        pill.innerHTML = `📅 <strong>${formatted}:</strong> ${count.toLocaleString()} new user${count === 1 ? '' : 's'} registered`;
       }
     }
 
-    function logout() {
-      localStorage.removeItem('arena_pot_admin_token');
-      location.reload();
+    function checkTodayRegistrations() {
+      const todayStr = toLocalDateStr(new Date());
+      const picker = document.getElementById('daily-reg-date-input');
+      if (picker) picker.value = todayStr;
+      lookupUsersRegisteredByDate(todayStr);
     }
 
-    function switchTab(tabId, targetEl) {
-      document.querySelectorAll('.tab-pane').forEach(el => el.style.display = 'none');
-      document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
-
-      document.getElementById(`tab-${tabId}`).style.display = 'block';
-      if (targetEl) targetEl.classList.add('active');
-
-      if (tabId === 'lotteries') loadLotteries();
-      if (tabId === 'winners') loadWinnersLedger();
+    // =========================================================================
+    // 7-DAY DUAL METRICS TRACKER (COINS & USER REGISTRATIONS)
+    // =========================================================================
+    function addDaysStr(dateStr, days) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      dt.setDate(dt.getDate() + days);
+      return toLocalDateStr(dt);
     }
 
-    async function loadLotteries() {
+    function diffDaysStr(startStr, endStr) {
+      const [sy, sm, sd] = startStr.split('-').map(Number);
+      const [ey, em, ed] = endStr.split('-').map(Number);
+      const sUtc = Date.UTC(sy, sm - 1, sd);
+      const eUtc = Date.UTC(ey, em - 1, ed);
+      return Math.floor((eUtc - sUtc) / 86400000);
+    }
+
+    function formatShortDayDate(dateStr) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      const weekday = dt.toLocaleDateString(undefined, { weekday: 'short' });
+      const monthDay = dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      return { weekday, monthDay };
+    }
+
+    function buildLocal7DayFallback(currentPoolCoins) {
+      const todayStr = toLocalDateStr(new Date());
+      let state = null;
       try {
-        const res = await fetch(`${API_BASE}/admin/lotteries?status=ALL`, {
-          headers: { 'Authorization': `Bearer ${adminToken}` }
-        });
-        const json = await res.json();
-        const tbody = document.getElementById('lotteries-tbody');
-        tbody.innerHTML = '';
+        state = JSON.parse(localStorage.getItem(COIN_CYCLE_STORAGE_KEY) || 'null');
+      } catch (_) {}
 
-        if (!json.lotteries || json.lotteries.length === 0) {
-          tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:var(--text-muted);">No rounds created yet.</td></tr>`;
+      if (!state || !state.cycleStart) {
+        state = {
+          cycleStart: todayStr,
+          days: { [todayStr]: 0 },
+          lastPoolTotal: currentPoolCoins || 0
+        };
+      }
+
+      const diff = diffDaysStr(state.cycleStart, todayStr);
+      if (diff < 0 || diff >= 7) {
+        const completedCycles = diff >= 7 ? Math.floor(diff / 7) : 0;
+        state.cycleStart = diff >= 7 ? addDaysStr(state.cycleStart, completedCycles * 7) : todayStr;
+        state.days = {};
+        if (typeof currentPoolCoins === 'number' && currentPoolCoins >= 0) {
+          state.lastPoolTotal = currentPoolCoins;
+        }
+      }
+
+      if (typeof currentPoolCoins === 'number' && currentPoolCoins > 0) {
+        const prevPool = Number(state.lastPoolTotal || 0);
+        if (prevPool > 0 && currentPoolCoins > prevPool) {
+          state.days[todayStr] = (Number(state.days[todayStr]) || 0) + (currentPoolCoins - prevPool);
+        }
+        state.lastPoolTotal = currentPoolCoins;
+      }
+
+      try {
+        localStorage.setItem(COIN_CYCLE_STORAGE_KEY, JSON.stringify(state));
+      } catch (_) {}
+
+      const days = [];
+      let total = 0;
+      const currentDayIdx = Math.min(7, Math.max(1, diffDaysStr(state.cycleStart, todayStr) + 1));
+
+      for (let i = 0; i < 7; i++) {
+        const dateStr = addDaysStr(state.cycleStart, i);
+        const { weekday, monthDay } = formatShortDayDate(dateStr);
+        const isFuture = dateStr > todayStr;
+        const coins = isFuture ? 0 : (Number(state.days[dateStr]) || 0);
+        total += coins;
+        days.push({
+          day: i + 1,
+          date: dateStr,
+          label: weekday,
+          shortDate: monthDay,
+          value: coins,
+          isToday: dateStr === todayStr,
+          isFuture
+        });
+      }
+
+      return {
+        isLocalFallback: true,
+        cycleStart: state.cycleStart,
+        cycleEnd: addDaysStr(state.cycleStart, 6),
+        currentDay: currentDayIdx,
+        daysRemaining: Math.max(1, 8 - currentDayIdx),
+        totalVal7d: total,
+        days
+      };
+    }
+
+    function buildUserReg7DayData() {
+      const todayStr = toLocalDateStr(new Date());
+      let state = null;
+      try {
+        state = JSON.parse(localStorage.getItem(REG_CYCLE_STORAGE_KEY) || 'null');
+      } catch (_) {}
+
+      if (!state || !state.cycleStart) {
+        state = { cycleStart: todayStr };
+      }
+
+      const diff = diffDaysStr(state.cycleStart, todayStr);
+      if (diff < 0 || diff >= 7) {
+        const completedCycles = diff >= 7 ? Math.floor(diff / 7) : 0;
+        state.cycleStart = diff >= 7 ? addDaysStr(state.cycleStart, completedCycles * 7) : todayStr;
+      }
+
+      try {
+        localStorage.setItem(REG_CYCLE_STORAGE_KEY, JSON.stringify(state));
+      } catch (_) {}
+
+      const days = [];
+      let total = 0;
+      const currentDayIdx = Math.min(7, Math.max(1, diffDaysStr(state.cycleStart, todayStr) + 1));
+
+      for (let i = 0; i < 7; i++) {
+        const dateStr = addDaysStr(state.cycleStart, i);
+        const { weekday, monthDay } = formatShortDayDate(dateStr);
+        const isFuture = dateStr > todayStr;
+
+        let regCount = 0;
+        if (!isFuture) {
+          regCount = countUsersInCache(dateStr);
+        }
+        total += regCount;
+        days.push({
+          day: i + 1,
+          date: dateStr,
+          label: weekday,
+          shortDate: monthDay,
+          value: regCount,
+          isToday: dateStr === todayStr,
+          isFuture
+        });
+      }
+
+      return {
+        isLocalFallback: false,
+        cycleStart: state.cycleStart,
+        cycleEnd: addDaysStr(state.cycleStart, 6),
+        currentDay: currentDayIdx,
+        daysRemaining: Math.max(1, 8 - currentDayIdx),
+        totalVal7d: total,
+        days
+      };
+    }
+
+    async function loadCoinChart7d(poolCoinsFallback = null) {
+      if (coinChartAbortController) coinChartAbortController.abort();
+      coinChartAbortController = new AbortController();
+
+      try {
+        const res = await fetch(`${API_BASE}/coins-7d`, {
+          headers: getHeaders(),
+          signal: coinChartAbortController.signal
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          if (data && Array.isArray(data.days) && data.days.length > 0) {
+            coinChartData = {
+              isLocalFallback: false,
+              cycleStart: data.cycleStart,
+              cycleEnd: data.cycleEnd,
+              currentDay: data.currentDay || 1,
+              daysRemaining: data.daysRemaining || 1,
+              totalVal7d: Number(data.totalCoins7d || 0),
+              days: data.days.map((d, idx) => {
+                const info = d.date ? formatShortDayDate(d.date) : { weekday: d.label || `D${idx + 1}`, monthDay: '' };
+                return {
+                  day: d.day || (idx + 1),
+                  date: d.date || '',
+                  label: d.label || info.weekday,
+                  shortDate: d.shortDate || info.monthDay,
+                  value: Math.max(0, Number(d.coins) || 0),
+                  isToday: !!d.isToday,
+                  isFuture: !!d.isFuture
+                };
+              })
+            };
+            userRegChartData = buildUserReg7DayData();
+            renderActiveChart();
+            return;
+          }
+        }
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+      }
+
+      const poolText = document.getElementById('stat-coins')?.innerText?.replace(/,/g, '') || '0';
+      const fallbackPool = poolCoinsFallback !== null ? poolCoinsFallback : (parseInt(poolText, 10) || 0);
+      coinChartData = buildLocal7DayFallback(fallbackPool);
+      userRegChartData = buildUserReg7DayData();
+      renderActiveChart();
+    }
+
+    function setChartMetric(metric) {
+      currentChartMetric = metric;
+      document.getElementById('chart-metric-coins')?.classList.toggle('active', metric === 'coins');
+      document.getElementById('chart-metric-users')?.classList.toggle('active', metric === 'users');
+
+      const titleEl = document.getElementById('chart-main-title');
+      const kpiTotalLabel = document.getElementById('kpi-label-7d-total');
+      const kpiAvgLabel = document.getElementById('kpi-label-7d-avg');
+
+      if (metric === 'users') {
+        if (titleEl) titleEl.innerText = '👥 7-Day New User Registrations';
+        if (kpiTotalLabel) kpiTotalLabel.innerText = '7-Day New Users';
+        if (kpiAvgLabel) kpiAvgLabel.innerText = 'Avg New Users / Day';
+      } else {
+        if (titleEl) titleEl.innerText = '🪙 7-Day User Coin Collection';
+        if (kpiTotalLabel) kpiTotalLabel.innerText = '7-Day Total Coins';
+        if (kpiAvgLabel) kpiAvgLabel.innerText = 'Daily Coin Average';
+      }
+      renderActiveChart();
+    }
+
+    async function restartCoinCycle7d() {
+      if (!confirm('Restart the 7-day cycle back to Day 1 starting today?')) return;
+
+      try {
+        const res = await fetch(`${API_BASE}/coins-7d/reset`, {
+          method: 'POST',
+          headers: getHeaders()
+        });
+        if (res.ok) {
+          loadCoinChart7d();
           return;
         }
+      } catch (_) {}
 
-        json.lotteries.forEach(l => {
-          const startStr = new Date(l.start_time).toLocaleString();
-          const endStr = new Date(l.end_time).toLocaleString();
-
-          let actionButtons = '';
-          if (l.status !== 'RESULTS_PUBLISHED' && l.status !== 'COMPLETED') {
-            actionButtons += `<button class="btn btn-gold btn-sm" onclick="openDrawModal(${l.id})">🏆 Pick Winners</button> `;
-          }
-          if (l.status === 'ACTIVE') {
-            actionButtons += `<button class="btn btn-outline btn-sm" onclick="changeLotteryStatus(${l.id}, 'PAUSED')">⏸️ Pause</button> `;
-          } else if (l.status === 'PAUSED') {
-            actionButtons += `<button class="btn btn-green btn-sm" onclick="changeLotteryStatus(${l.id}, 'ACTIVE')">▶️ Resume</button> `;
-          }
-          actionButtons += `<button class="btn btn-red btn-sm" onclick="deleteLotteryAndHistory(${l.id}, '${l.title.replace(/'/g, "\\'")}')">🗑️ Delete</button>`;
-
-          tbody.innerHTML += `
-            <tr>
-              <td>#${l.id}</td>
-              <td>
-                <div style="font-weight: 700;">${l.title}</div>
-                <div style="font-size: 11px; color: var(--text-muted); margin-top: 3px;">
-                  Start: ${startStr}<br>End: ${endStr}
-                </div>
-              </td>
-              <td style="color: var(--gold); font-weight: 600;">${l.prize_title}</td>
-              <td><span class="badge" style="background:rgba(245,158,11,0.15); color:var(--gold);">${l.winner_count || 1} Winners</span></td>
-              <td>${l.sold_seats} / ${l.total_seats}</td>
-              <td>🪙 ${l.ticket_price}</td>
-              <td><span class="badge badge-${l.status}">${l.status}</span></td>
-              <td>
-                <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                  ${actionButtons}
-                </div>
-              </td>
-            </tr>
-          `;
-        });
-      } catch (e) {
-        console.error('Failed to load lotteries:', e);
-      }
-    }
-
-    async function changeLotteryStatus(lotteryId, newStatus) {
-      const actionName = newStatus === 'PAUSED' ? 'PAUSE' : 'RESUME';
-      if (!confirm(`Are you sure you want to ${actionName} Round #${lotteryId}?`)) return;
-
+      const todayStr = toLocalDateStr(new Date());
+      const poolVal = parseInt((document.getElementById('stat-coins')?.innerText || '0').replace(/,/g, ''), 10) || 0;
       try {
-        const res = await fetch(`${API_BASE}/admin/lottery/${lotteryId}/status`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${adminToken}` },
-          body: JSON.stringify({ status: newStatus })
-        });
-        const data = await res.json();
-        if (data.success) {
-          loadLotteries();
-        } else {
-          alert(data.error || 'Failed to update status');
+        localStorage.setItem(COIN_CYCLE_STORAGE_KEY, JSON.stringify({
+          cycleStart: todayStr,
+          days: { [todayStr]: 0 },
+          lastPoolTotal: poolVal
+        }));
+        localStorage.setItem(REG_CYCLE_STORAGE_KEY, JSON.stringify({
+          cycleStart: todayStr
+        }));
+      } catch (_) {}
+      coinChartData = buildLocal7DayFallback(poolVal);
+      userRegChartData = buildUserReg7DayData();
+      renderActiveChart();
+    }
+
+    function setCoinChartMode(mode) {
+      coinChartMode = mode === 'line' ? 'line' : 'bar';
+      document.getElementById('chart-mode-bar')?.classList.toggle('active', coinChartMode === 'bar');
+      document.getElementById('chart-mode-line')?.classList.toggle('active', coinChartMode === 'line');
+      renderActiveChart();
+    }
+
+    function renderActiveChart() {
+      const activeData = currentChartMetric === 'users' ? userRegChartData : coinChartData;
+      if (!activeData) return;
+      const svg = document.getElementById('coin-chart-svg');
+      if (!svg) return;
+
+      const { days, totalVal7d, currentDay, daysRemaining, cycleStart, cycleEnd } = activeData;
+      const startFmt = cycleStart ? formatShortDayDate(cycleStart).monthDay : 'Day 1';
+      const endFmt = cycleEnd ? formatShortDayDate(cycleEnd).monthDay : 'Day 7';
+
+      const unit = currentChartMetric === 'users' ? 'users' : '🪙';
+
+      document.getElementById('coin-chart-subtitle').innerText =
+        `Cycle: ${startFmt} – ${endFmt} • Day ${currentDay} of 7 (${currentChartMetric === 'users' ? 'New Registrations' : 'Coin Collections'})`;
+
+      const todayItem = days.find(d => d.isToday) || days[Math.min(currentDay - 1, days.length - 1)] || { value: 0 };
+      const elapsedDays = Math.max(1, days.filter(d => !d.isFuture).length);
+      const avgVal = Math.round(totalVal7d / elapsedDays);
+
+      let peakDay = days[0];
+      for (let i = 1; i < days.length; i++) {
+        if (days[i].value > peakDay.value) peakDay = days[i];
+      }
+
+      document.getElementById('coin-7d-total').innerText = `${totalVal7d.toLocaleString()} ${unit}`;
+      document.getElementById('coin-7d-today-label').innerText = `Today (Day ${currentDay})`;
+      document.getElementById('coin-7d-today').innerText = `${(todayItem.value || 0).toLocaleString()} ${unit}`;
+      document.getElementById('coin-7d-avg').innerText = `${avgVal.toLocaleString()} ${unit}`;
+      document.getElementById('coin-7d-reset-in').innerText =
+        daysRemaining <= 1 ? 'Tonight (Day 7)' : `${daysRemaining} days`;
+
+      document.getElementById('coin-chart-peak-text').innerText = peakDay && peakDay.value > 0
+        ? `Peak: Day ${peakDay.day} (${peakDay.shortDate || peakDay.label}) — ${peakDay.value.toLocaleString()} ${unit}`
+        : `Peak Day: No ${currentChartMetric === 'users' ? 'registrations' : 'coins'} yet`;
+
+      const W = 700, H = 220;
+      const padL = 52, padR = 18, padT = 26, padB = 42;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const maxVal = Math.max(10, ...days.map(d => d.value));
+      const yMax = Math.ceil(maxVal * 1.15);
+
+      const parts = [];
+      const primaryColor = currentChartMetric === 'users' ? '#22B8FF' : '#00E676';
+
+      parts.push(`
+        <defs>
+          <linearGradient id="chartBarGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${primaryColor}" stop-opacity="0.95"/>
+            <stop offset="100%" stop-color="${primaryColor}" stop-opacity="0.22"/>
+          </linearGradient>
+          <linearGradient id="chartLineArea" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${primaryColor}" stop-opacity="0.30"/>
+            <stop offset="100%" stop-color="${primaryColor}" stop-opacity="0.01"/>
+          </linearGradient>
+        </defs>
+      `);
+
+      for (let g = 0; g <= 3; g++) {
+        const ratio = g / 3;
+        const y = padT + plotH - ratio * plotH;
+        const val = Math.round(yMax * ratio);
+        parts.push(`<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#1E283B" stroke-width="1" stroke-dasharray="${g === 0 ? '0' : '4 4'}"/>`);
+        parts.push(`<text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#6F809B" font-size="10.5" font-weight="600">${formatCompactCoins(val)}</text>`);
+      }
+
+      const slotW = plotW / 7;
+      const barW = Math.min(44, slotW * 0.54);
+      const pts = [];
+
+      for (let i = 0; i < days.length; i++) {
+        const d = days[i];
+        const cx = padL + slotW * i + slotW / 2;
+        const barH = d.value > 0 ? Math.max(4, (d.value / yMax) * plotH) : 2;
+        const y = padT + plotH - barH;
+        pts.push({ x: cx, y: d.isFuture ? (padT + plotH) : y, d });
+
+        if (coinChartMode === 'bar') {
+          const fill = d.isFuture ? '#1B2435' : 'url(#chartBarGrad)';
+          const stroke = d.isToday ? primaryColor : 'none';
+          const rx = 6;
+          parts.push(`
+            <g class="chart-hit-col" onmouseenter="showChartTooltip(${i}, ${cx}, ${y})" onclick="showChartTooltip(${i}, ${cx}, ${y})">
+              <rect class="chart-col-hover-bg" x="${(cx - slotW / 2 + 4).toFixed(1)}" y="${padT}" width="${(slotW - 8).toFixed(1)}" height="${plotH}" rx="8" fill="rgba(255,255,255,0.03)"/>
+              <rect class="chart-bar-rect" data-target-y="${y.toFixed(1)}" data-target-h="${barH.toFixed(1)}"
+                x="${(cx - barW / 2).toFixed(1)}" y="${(padT + plotH).toFixed(1)}" width="${barW.toFixed(1)}" height="0"
+                rx="${rx}" fill="${fill}" stroke="${stroke}" stroke-width="${d.isToday ? 1.2 : 0}" opacity="${d.isFuture ? 0.45 : 1}"/>
+              ${!d.isFuture && d.value > 0 ? `<text x="${cx.toFixed(1)}" y="${(y - 6).toFixed(1)}" text-anchor="middle" fill="${d.isToday ? primaryColor : '#CBD5E1'}" font-size="10.5" font-weight="700">${formatCompactCoins(d.value)}</text>` : ''}
+            </g>
+          `);
         }
-      } catch (e) {
-        alert('Error: ' + e.message);
-      }
-    }
 
-    async function deleteLotteryAndHistory(lotteryId, title) {
-      if (!confirm(`⚠️ DELETE ROUND #${lotteryId} ("${title}")?\n\nThis will permanently delete the round along with tickets and winners.`)) {
-        return;
+        const dayColor = d.isToday ? primaryColor : (d.isFuture ? '#54637C' : '#94A3B8');
+        parts.push(`<text x="${cx.toFixed(1)}" y="${H - 22}" text-anchor="middle" fill="${dayColor}" font-size="11" font-weight="${d.isToday ? '800' : '700'}">D${d.day} (${esc(d.label)})</text>`);
+        parts.push(`<text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#64748B" font-size="9.5" font-weight="600">${esc(d.shortDate || '')}</text>`);
       }
 
-      try {
-        const res = await fetch(`${API_BASE}/admin/lottery/${lotteryId}`, {
-          method: 'DELETE',
-          headers: { 'Authorization': `Bearer ${adminToken}` }
-        });
-        const data = await res.json();
-        if (data.success) {
-          alert(data.message);
-          loadLotteries();
-        } else {
-          alert(data.error || 'Failed to delete lottery');
+      if (coinChartMode === 'line') {
+        const activePts = pts.filter(p => !p.d.isFuture);
+        if (activePts.length > 0) {
+          const linePath = activePts.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+          const lastP = activePts[activePts.length - 1];
+          const firstP = activePts[0];
+          const areaPath = `${linePath} L ${lastP.x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${firstP.x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
+          parts.push(`<path d="${areaPath}" fill="url(#chartLineArea)"/>`);
+          parts.push(`<path d="${linePath}" fill="none" stroke="${primaryColor}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`);
         }
-      } catch (e) {
-        alert('Error deleting lottery: ' + e.message);
+
+        for (let i = 0; i < pts.length; i++) {
+          const p = pts[i];
+          const dotColor = p.d.isFuture ? '#31405B' : (p.d.isToday ? primaryColor : '#FFC857');
+          parts.push(`
+            <g class="chart-hit-col" onmouseenter="showChartTooltip(${i}, ${p.x}, ${p.y})" onclick="showChartTooltip(${i}, ${p.x}, ${p.y})">
+              <rect class="chart-col-hover-bg" x="${(p.x - slotW / 2 + 4).toFixed(1)}" y="${padT}" width="${(slotW - 8).toFixed(1)}" height="${plotH}" rx="8" fill="rgba(255,255,255,0.03)"/>
+              <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${p.d.isToday ? 5.5 : 4.2}" fill="${dotColor}" stroke="#0B1018" stroke-width="2"/>
+              ${!p.d.isFuture && p.d.value > 0 ? `<text x="${p.x.toFixed(1)}" y="${(p.y - 10).toFixed(1)}" text-anchor="middle" fill="${p.d.isToday ? primaryColor : '#CBD5E1'}" font-size="10.5" font-weight="700">${formatCompactCoins(p.d.value)}</text>` : ''}
+            </g>
+          `);
+        }
+      }
+
+      svg.innerHTML = parts.join('');
+
+      if (coinChartMode === 'bar') {
+        requestAnimationFrame(() => {
+          svg.querySelectorAll('.chart-bar-rect').forEach(rect => {
+            rect.setAttribute('y', rect.getAttribute('data-target-y'));
+            rect.setAttribute('height', rect.getAttribute('data-target-h'));
+          });
+        });
       }
     }
 
-    // ==========================================
-    // PRIZE DISTRIBUTION BUILDER (CREATE ROUND)
-    // ==========================================
-    function initCreatePrizeDefaults() {
-      const container = document.getElementById('prize-distribution-container');
-      container.innerHTML = '';
-      createPrizeRankCounter = 1;
-      addPrizeTier('1st Place 20,000 Coins', 'COINS', 20000);
-      addPrizeTier('2nd Place 10,000 Coins', 'COINS', 10000);
-      addPrizeTier('3rd Place 5,000 Coins', 'COINS', 5000);
-    }
+    function showChartTooltip(idx, svgX, svgY) {
+      const activeData = currentChartMetric === 'users' ? userRegChartData : coinChartData;
+      if (!activeData || !activeData.days[idx]) return;
+      const tip = document.getElementById('coin-chart-tooltip');
+      const d = activeData.days[idx];
+      const total = activeData.totalVal7d || 0;
+      const pct = total > 0 ? ((d.value / total) * 100).toFixed(1) : '0.0';
+      const unit = currentChartMetric === 'users' ? 'new users' : '🪙';
 
-    function addPrizeTier(defaultTitle = '', defaultType = 'COINS', defaultAmount = 1000) {
-      const pos = createPrizeRankCounter;
-      const container = document.getElementById('prize-distribution-container');
-
-      const card = document.createElement('div');
-      card.className = 'prize-tier-card create-prize-row';
-      card.innerHTML = `
-        <div class="prize-tier-card-header" style="width: 100%;">
-          <span style="font-size: 12px; font-weight: 800; color: var(--gold);">Rank #${pos}</span>
-          ${pos > 1 ? `<button type="button" class="btn btn-red btn-sm" onclick="this.closest('.create-prize-row').remove(); renumberPrizeTiers();">✕ Remove</button>` : `<span></span>`}
+      tip.innerHTML = `
+        <div style="font-weight:800; color:${d.isToday ? 'var(--primary)' : '#FFF'}; margin-bottom:2px;">
+          Day ${d.day} • ${esc(d.label)} ${esc(d.shortDate)} ${d.isToday ? '(Today)' : ''}
         </div>
-        <input type="text" class="form-control p-tier-title" value="${defaultTitle || 'Rank #' + pos + ' Prize'}" placeholder="Prize Label" style="flex: 2; min-width: 150px;" required>
-        <select class="form-control p-tier-type" style="flex: 1; min-width: 120px;" onchange="toggleCoinAmountField(this)">
-          <option value="COINS" ${defaultType === 'COINS' ? 'selected' : ''}>Coins</option>
-          <option value="CUSTOM" ${defaultType === 'CUSTOM' ? 'selected' : ''}>Physical / Custom</option>
-        </select>
-        <input type="number" class="form-control p-tier-amount" value="${defaultAmount}" placeholder="Coins" style="flex: 1; min-width: 100px; ${defaultType === 'COINS' ? '' : 'display:none;'}" min="0">
+        <div style="color:var(--gold); font-weight:800; font-size:13px;">
+          ${d.isFuture ? 'Upcoming Day' : `+${d.value.toLocaleString()} ${unit}`}
+        </div>
+        ${!d.isFuture ? `<div style="color:var(--text-muted); font-size:10.5px; margin-top:2px;">${pct}% of 7-day total</div>` : ''}
       `;
 
-      container.appendChild(card);
-      createPrizeRankCounter++;
+      const leftPct = Math.min(84, Math.max(16, (svgX / 700) * 100));
+      const topPct = Math.min(72, Math.max(18, (svgY / 220) * 100));
+      tip.style.left = `${leftPct}%`;
+      tip.style.top = `${topPct}%`;
+      tip.style.display = 'block';
     }
 
-    function toggleCoinAmountField(selectEl) {
-      const amountInput = selectEl.closest('.create-prize-row').querySelector('.p-tier-amount');
-      if (selectEl.value === 'COINS') {
-        amountInput.style.display = 'block';
-      } else {
-        amountInput.style.display = 'none';
-        amountInput.value = '0';
-      }
+    function hideCoinTooltip() {
+      const tip = document.getElementById('coin-chart-tooltip');
+      if (tip) tip.style.display = 'none';
     }
 
-    function renumberPrizeTiers() {
-      const rows = document.querySelectorAll('.create-prize-row');
-      createPrizeRankCounter = 1;
-      rows.forEach(r => {
-        const label = r.querySelector('.prize-tier-card-header span');
-        if (label) label.innerText = `Rank #${createPrizeRankCounter}`;
-        createPrizeRankCounter++;
-      });
-    }
-
-    function openCreateModal() {
-      const now = new Date();
-      const nextWeek = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-      document.getElementById('p-start').value = toLocalDatetimeInput(now);
-      document.getElementById('p-end').value = toLocalDatetimeInput(nextWeek);
-      initCreatePrizeDefaults();
-      document.getElementById('modal-create').classList.add('active');
-    }
-
-    function closeCreateModal() {
-      document.getElementById('modal-create').classList.remove('active');
-    }
-
-    async function submitCreatePot(e) {
+    // =========================================================================
+    // TASK CREATION
+    // =========================================================================
+    async function handleCreateTask(e) {
       e.preventDefault();
-
-      const prizeRows = document.querySelectorAll('.create-prize-row');
-      const prizes = [];
-
-      prizeRows.forEach((row, idx) => {
-        const pos = idx + 1;
-        const title = row.querySelector('.p-tier-title').value.trim() || `Rank #${pos} Prize`;
-        const type = row.querySelector('.p-tier-type').value;
-        const amount = parseInt(row.querySelector('.p-tier-amount').value, 10) || 0;
-
-        prizes.push({
-          winner_position: pos,
-          prize_title: title,
-          prize_type: type,
-          prize_amount: amount
-        });
-      });
-
-      if (prizes.length === 0) {
-        alert('Please add at least one prize tier.');
-        return;
+      const btn = document.getElementById('btn-create-task-submit');
+      if (btn) {
+        btn.disabled = true;
+        btn.innerText = 'Publishing...';
       }
 
-      const startIso = new Date(document.getElementById('p-start').value).toISOString();
-      const endIso = new Date(document.getElementById('p-end').value).toISOString();
-      if (endIso <= startIso) {
-        alert('End time must be after Start time.');
-        return;
-      }
+      const title = document.getElementById('task-title').value.trim();
+      const reward_coins = parseInt(document.getElementById('task-coins').value, 10);
+      const proof_type = document.getElementById('task-proof-type').value;
+      const action_url = document.getElementById('task-url').value.trim();
+      const instructions = document.getElementById('task-instructions').value.trim();
 
       const payload = {
-        title: document.getElementById('p-title').value,
-        prize_title: prizes[0].prize_title,
-        total_seats: parseInt(document.getElementById('p-seats').value, 10),
-        ticket_price: parseInt(document.getElementById('p-price').value, 10),
-        user_ticket_limit: parseInt(document.getElementById('p-limit').value, 10) || 0,
-        start_time: startIso,
-        end_time: endIso,
-        winner_count: prizes.length,
-        prizes: prizes
+        title,
+        reward_coins,
+        proof_type,
+        action_url,
+        instructions
       };
 
       try {
-        const res = await fetch(`${API_BASE}/admin/create`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${adminToken}` },
+        const res = await fetch(`${API_BASE}/tasks/create`, {
+          method: "POST",
+          headers: getHeaders(),
           body: JSON.stringify(payload)
         });
-
         const data = await res.json();
-        if (data.success) {
-          alert('🎉 Round created successfully with ' + prizes.length + ' prize ranks!');
-          closeCreateModal();
-          loadLotteries();
+        if (res.ok && (data.success || data.id)) {
+          alert(data.message || "Task published successfully!");
+          e.target.reset();
+          loadTasksList();
+          loadDashboardStats();
         } else {
-          alert(data.error);
+          alert(data.error || data.message || "Failed to create task");
         }
-      } catch (err) {
-        alert('Error creating round: ' + err.message);
+      } catch (_) {
+        alert("Server error creating task");
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerText = '+ Publish Task';
+        }
       }
     }
 
-    // ==========================================
-    // MULTIPLE WINNERS MODAL LOGIC (DRAW WINNERS)
-    // ==========================================
-    async function openDrawModal(lotteryId) {
+    async function loadTasksList() {
       try {
-        currentDrawLotteryId = lotteryId;
-        rankCounter = 1;
-
-        const lRes = await fetch(`${API_BASE}/admin/lottery/${lotteryId}`, {
-          headers: { 'Authorization': `Bearer ${adminToken}` }
-        });
-        const lData = await lRes.json();
-        if (!lData.success || !lData.lottery) {
-          alert(lData.error || 'Failed to load round details.');
-          return;
-        }
-
-        const lottery = lData.lottery;
-        const prizes = lData.prizes || [];
-
-        const tRes = await fetch(`${API_BASE}/admin/lottery/${lotteryId}/tickets`, {
-          headers: { 'Authorization': `Bearer ${adminToken}` }
-        });
-        const tData = await tRes.json();
-        currentLotterySoldTickets = tData.tickets || [];
-
-        document.getElementById('draw-modal-title').innerText = `🏆 Pick Winners — Round #${lottery.id}: ${lottery.title}`;
-        document.getElementById('sold-count-badge').innerText = currentLotterySoldTickets.length;
-
-        const badgesDiv = document.getElementById('sold-seats-badges');
-        badgesDiv.innerHTML = '';
-        if (currentLotterySoldTickets.length === 0) {
-          badgesDiv.innerHTML = `<span style="font-size:12px; color:var(--text-muted); font-style:italic;">No seats purchased yet. Users must buy seats before you can select winners.</span>`;
-        } else {
-          currentLotterySoldTickets.forEach(t => {
-            badgesDiv.innerHTML += `
-              <span class="seat-badge" title="Owned by @${t.username}">
-                #${t.ticket_number} (@${t.username})
-              </span>
-            `;
-          });
-        }
-
-        const container = document.getElementById('winner-slots-container');
-        container.innerHTML = '';
-
-        if (prizes.length > 0) {
-          prizes.forEach(p => {
-            const rewardLabel = p.prize_type === 'COINS' ? `🪙 ${p.prize_amount.toLocaleString()} Coins` : p.prize_title;
-            addWinnerSlot(p.winner_position, `${p.prize_title} (${rewardLabel})`);
-          });
-        } else {
-          addWinnerSlot(1, lottery.prize_title || '1st Place Prize');
-        }
-
-        document.getElementById('modal-draw-winners').classList.add('active');
-      } catch (err) {
-        console.error('Error opening draw modal:', err);
-        alert('Error loading winner picker: ' + err.message);
-      }
-    }
-
-    function closeDrawModal() {
-      document.getElementById('modal-draw-winners').classList.remove('active');
-    }
-
-    function addWinnerSlot(position = null, prizeLabel = '') {
-      const pos = position || rankCounter;
-      const container = document.getElementById('winner-slots-container');
-
-      let options = `<option value="">-- Select Sold Winning Seat --</option>`;
-      if (currentLotterySoldTickets.length > 0) {
-        currentLotterySoldTickets.forEach(t => {
-          options += `<option value="${t.ticket_number}">Seat #${t.ticket_number} — Owned by @${t.username}</option>`;
-        });
-      } else {
-        options += `<option value="" disabled>No seats purchased yet</option>`;
-      }
-
-      const div = document.createElement('div');
-      div.className = 'winner-slot-row';
-      div.style = 'background:var(--card); border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:10px;';
-      div.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:4px;">
-          <span style="font-weight:700; color:var(--gold);">Rank #${pos} Winner</span>
-          ${prizeLabel ? `<span style="font-size:11px; color:var(--text-muted); font-weight:600;">${prizeLabel}</span>` : ''}
-          ${pos > 1 ? `<button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;" onclick="this.closest('.winner-slot-row').remove()">Remove</button>` : ''}
-        </div>
-        <div class="winner-slot-row-inputs" style="display:flex; gap:8px;">
-          <select class="form-control winner-seat-select" data-pos="${pos}" style="flex:2;" onchange="syncFromSelect(this)">
-            ${options}
-          </select>
-          <input type="number" class="form-control winner-seat-input" data-pos="${pos}" placeholder="Or type Seat #" style="flex:1;" oninput="syncFromInput(this)">
-        </div>
-      `;
-
-      container.appendChild(div);
-      rankCounter = Math.max(rankCounter, pos) + 1;
-    }
-
-    function syncFromSelect(selectEl) {
-      const row = selectEl.closest('.winner-slot-row');
-      const input = row.querySelector('.winner-seat-input');
-      input.value = selectEl.value;
-    }
-
-    function syncFromInput(inputEl) {
-      const row = inputEl.closest('.winner-slot-row');
-      const select = row.querySelector('.winner-seat-select');
-      select.value = inputEl.value;
-    }
-
-    async function confirmAndPublishWinners() {
-      const rows = document.querySelectorAll('.winner-slot-row');
-      const manual_winners = [];
-      const chosenSeats = new Set();
-
-      for (const row of rows) {
-        const select = row.querySelector('.winner-seat-select');
-        const input = row.querySelector('.winner-seat-input');
-        const pos = parseInt(select.getAttribute('data-pos'), 10);
-        const val = select.value || input.value;
-
-        if (!val) {
-          alert(`Please select or enter a winning seat number for Rank #${pos}.`);
-          return;
-        }
-
-        const seatNum = parseInt(val, 10);
-        if (chosenSeats.has(seatNum)) {
-          alert(`Seat #${seatNum} is assigned to more than one rank. Each winning rank must have a unique seat number.`);
-          return;
-        }
-
-        chosenSeats.add(seatNum);
-        manual_winners.push({ position: pos, winningSeat: seatNum });
-      }
-
-      if (manual_winners.length === 0) {
-        alert('Please specify at least one winner.');
-        return;
-      }
-
-      const summary = manual_winners.map(w => `Rank #${w.position} -> Seat #${w.winningSeat}`).join('\n');
-      if (!confirm(`Declare these winning seats?\n\n${summary}\n\nPrizes will be published and credited to winners immediately.`)) {
-        return;
-      }
-
-      try {
-        const res = await fetch(`${API_BASE}/admin/lottery/${currentDrawLotteryId}/draw`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${adminToken}` },
-          body: JSON.stringify({ manual_winners })
-        });
-
-        const data = await res.json();
-        if (data.success) {
-          alert(data.message);
-          closeDrawModal();
-          loadLotteries();
-        } else {
-          alert(data.error || 'Failed to publish winners');
-        }
-      } catch (e) {
-        alert('Error publishing winners: ' + e.message);
-      }
-    }
-
-    // ==========================================
-    // WINNERS HISTORY LEDGER + DELETE OPTIONS
-    // ==========================================
-    async function loadWinnersLedger() {
-      try {
-        const res = await fetch(`${API_BASE}/winners/all`);
-        const json = await res.json();
-        const tbody = document.getElementById('winners-tbody');
-        tbody.innerHTML = '';
-
-        if (!json.winners || json.winners.length === 0) {
-          tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:var(--text-muted);">No winner history records found.</td></tr>`;
-          return;
-        }
-
-        json.winners.forEach(w => {
-          tbody.innerHTML += `
+        const res = await fetch(`${API_BASE}/tasks`, { headers: getHeaders() });
+        const tasks = await res.json();
+        const tbody = document.querySelector("#tasks-table tbody");
+        const rows = [];
+        (tasks || []).forEach(t => {
+          rows.push(`
             <tr>
-              <td>#${w.lottery_id}</td>
-              <td style="font-weight: 700;">${w.lottery_title}</td>
-              <td><span class="badge badge-ACTIVE">Rank #${w.winner_position}</span></td>
-              <td style="font-family: var(--font-mono); color: var(--gold); font-weight:800;">Seat #${w.winning_seat}</td>
-              <td>@${w.username}</td>
-              <td>${w.prize_title}</td>
-              <td style="font-size: 12px; color: var(--text-muted);">${new Date(w.published_at).toLocaleString()}</td>
-              <td>
-                <button class="btn btn-red btn-sm" onclick="deleteWinnerRecord(${w.id})">🗑️ Delete</button>
+              <td>#${t.id}</td>
+              <td><strong>${esc(t.title)}</strong></td>
+              <td style="color:var(--primary); font-weight:800;">+${t.reward_coins}</td>
+              <td>${esc(t.proof_type)}</td>
+              <td>${t.action_url ? `<a href="${esc(t.action_url)}" target="_blank" style="color:var(--info);">Open ↗</a>` : 'None'}</td>
+              <td><span class="badge ${t.is_active === 1 ? 'badge-active' : 'badge-banned'}">${t.is_active === 1 ? 'Active' : 'Off'}</span></td>
+              <td style="white-space:nowrap;">
+                <button class="btn-action btn-act-gray" onclick="toggleTask(${t.id}, ${t.is_active === 1 ? 0 : 1})">${t.is_active === 1 ? 'Disable' : 'Enable'}</button>
+                <button class="btn-action btn-act-danger" onclick="deleteTask(${t.id})">Del</button>
               </td>
             </tr>
-          `;
+          `);
         });
-      } catch (e) {
-        console.error('Failed to load winners ledger:', e);
+        tbody.innerHTML = rows.join('') || `<tr><td colspan="7" style="text-align:center;">No tasks.</td></tr>`;
+      } catch (_) {}
+    }
+
+    async function toggleTask(id, state) {
+      await fetch(`${API_BASE}/tasks/${id}/update`, {
+        method: "POST",
+        headers: getHeaders(),
+        body: JSON.stringify({ is_active: state })
+      });
+      loadTasksList();
+    }
+
+    async function deleteTask(id) {
+      if (!confirm("Delete task?")) return;
+      await fetch(`${API_BASE}/tasks/${id}/delete`, { method: "POST", headers: getHeaders() });
+      loadTasksList();
+    }
+
+    // =========================================================================
+    // USERS REGISTRY
+    // =========================================================================
+    function syncCoinsFilterUI(val) {
+      const selectEl = document.getElementById('user-coins-filter');
+      if (selectEl) selectEl.value = val;
+
+      document.querySelectorAll('.coin-pill-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.coins === String(val));
+      });
+
+      const matchMode = document.getElementById('user-coins-match-mode')?.value || 'gte';
+      const statusText = document.getElementById('coin-filter-status-text');
+      if (statusText) {
+        if (val === 'all') {
+          statusText.innerHTML = 'Showing all coin balances';
+        } else {
+          const numStr = Number(val).toLocaleString();
+          statusText.innerHTML = matchMode === 'exact'
+            ? `Showing users with <strong style="color:var(--gold);">exactly ${numStr} coins</strong>`
+            : `Showing users with <strong style="color:var(--gold);">${numStr}+ coins</strong>`;
+        }
       }
     }
 
-    async function deleteWinnerRecord(winnerId) {
-      if (!confirm(`Delete winner history record #${winnerId}?`)) return;
-      try {
-        const res = await fetch(`${API_BASE}/admin/winner/${winnerId}`, {
-          method: 'DELETE',
-          headers: { 'Authorization': `Bearer ${adminToken}` }
-        });
-        const data = await res.json();
-        if (data.success) {
-          loadWinnersLedger();
-        } else {
-          alert(data.error || 'Failed to delete record');
+    function setCoinsFilter(val) {
+      syncCoinsFilterUI(val);
+      invalidateCoinsCacheAndLoad(1);
+    }
+
+    function onCoinsDropdownChange() {
+      const val = document.getElementById('user-coins-filter').value;
+      syncCoinsFilterUI(val);
+      invalidateCoinsCacheAndLoad(1);
+    }
+
+    function invalidateCoinsCacheAndLoad(page = 1) {
+      coinsFilterCache = { key: null, users: [] };
+      loadUsersList(page);
+    }
+
+    function debouncedUserSearch() {
+      clearTimeout(userSearchTimer);
+      userSearchTimer = setTimeout(() => invalidateCoinsCacheAndLoad(1), 250);
+    }
+
+    function matchesCoinsFilter(user, coinsVal, matchMode) {
+      if (coinsVal === 'all') return true;
+      const target = Number(coinsVal);
+      const bal = Number(user.balance || 0);
+      return matchMode === 'exact' ? bal === target : bal >= target;
+    }
+
+    function renderUsersRows(users, page, totalPages, totalItems) {
+      const tbody = document.querySelector("#users-table tbody");
+
+      if (!users || users.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; color:var(--text-muted); padding:20px;">No users found matching your filters.</td></tr>`;
+        renderPagination('users-pagination', 1, 1, 0, 'loadUsersList');
+        return;
+      }
+
+      const rows = [];
+      for (let i = 0; i < users.length; i++) {
+        const u = users[i];
+        const reasonTitle = u.ban_reason ? `title="${esc(u.ban_reason)}"` : '';
+        const statusBadge = u.is_banned === 1
+          ? `<span class="badge badge-banned" ${reasonTitle}>Banned</span>`
+          : `<span class="badge badge-active">Active</span>`;
+        const refBy = u.referred_by_username
+          ? `<span style="color:var(--info);">@${esc(u.referred_by_username)}</span>`
+          : `<span style="color:var(--text-muted);">Direct</span>`;
+        const refBtn = u.referral_count > 0
+          ? `<button class="btn-action btn-act-pass" onclick="openReferralModal(${u.id}, '${esc(u.username)}')">Refs (${u.referral_count})</button>`
+          : `<span style="color:var(--text-muted);">0</span>`;
+        const fcmBadge = u.has_fcm === 1
+          ? `<span title="FCM Push Ready" style="margin-left:4px;">🔔</span>`
+          : `<span title="No FCM Token yet" style="margin-left:4px; opacity:0.4;">🔕</span>`;
+        const actInfo = formatActivityStatus(u.last_active_at || u.created_at);
+
+        rows.push(`
+          <tr>
+            <td>#${u.id}</td>
+            <td><strong>@${esc(u.username)}</strong>${fcmBadge}<br><span style="font-size:10px; color:var(--text-muted);">${esc(u.referral_code || '')}</span></td>
+            <td>${esc(u.email)}</td>
+            <td style="color:var(--primary); font-weight:800;">${(u.balance || 0).toLocaleString()}</td>
+            <td>🔥 ${u.current_streak || 0}d</td>
+            <td>${actInfo.html}</td>
+            <td>${refBy}</td>
+            <td>${refBtn}</td>
+            <td>${statusBadge}</td>
+            <td style="white-space: nowrap;">
+              <button class="btn-action btn-act-warn" onclick="openNotifyModal(${u.id}, '${esc(u.username)}', ${u.has_fcm === 1})">🔔 Notify</button>
+              <button class="btn-action btn-act-coins" onclick="editUserCoins(${u.id}, '${esc(u.username)}')">Coins</button>
+              <button class="btn-action btn-act-pass" onclick="resetUserPassword(${u.id}, '${esc(u.username)}')">PW</button>
+              <button class="btn-action ${u.is_banned === 1 ? 'btn-act-gray' : 'btn-act-danger'}" onclick="toggleUserBan(${u.id}, ${u.is_banned !== 1})">
+                ${u.is_banned === 1 ? 'Unban' : 'Ban'}
+              </button>
+              <button class="btn-action btn-act-danger" style="background:#B3001E;" onclick="deleteUserPermanently(${u.id}, '${esc(u.username)}')">Del</button>
+            </td>
+          </tr>
+        `);
+      }
+
+      tbody.innerHTML = rows.join('');
+      renderPagination('users-pagination', page, totalPages, totalItems, 'loadUsersList');
+    }
+
+    async function loadUsersList(page = 1) {
+      currentUsersPage = Math.max(1, page);
+      const search = document.getElementById('user-search').value.trim();
+      const status = document.getElementById('user-status-filter').value;
+      const activity = document.getElementById('user-activity-filter').value;
+      const sort = document.getElementById('user-sort-select').value;
+      const limit = parseInt(document.getElementById('user-limit-select').value, 10) || 25;
+      const coinsFilter = document.getElementById('user-coins-filter').value;
+      const matchMode = document.getElementById('user-coins-match-mode')?.value || 'gte';
+
+      syncCoinsFilterUI(coinsFilter);
+
+      if (usersAbortController) usersAbortController.abort();
+      usersAbortController = new AbortController();
+      const signal = usersAbortController.signal;
+
+      if (coinsFilter === 'all') {
+        const params = new URLSearchParams({ page: currentUsersPage, limit, search, status, activity, sort });
+        try {
+          const res = await fetch(`${API_BASE}/users?${params.toString()}`, { headers: getHeaders(), signal });
+          const data = await res.json();
+          renderUsersRows(data.users || [], data.page || 1, data.totalPages || 1, data.total || 0);
+        } catch (err) {
+          if (err.name !== 'AbortError') {}
         }
-      } catch (e) {
-        alert('Error: ' + e.message);
+        return;
+      }
+
+      const cacheKey = `${search}|${status}|${activity}|${sort}|${coinsFilter}|${matchMode}`;
+      if (coinsFilterCache.key === cacheKey) {
+        const total = coinsFilterCache.users.length;
+        const totalPages = Math.max(1, Math.ceil(total / limit));
+        const safePage = Math.min(currentUsersPage, totalPages);
+        currentUsersPage = safePage;
+        const start = (safePage - 1) * limit;
+        renderUsersRows(coinsFilterCache.users.slice(start, start + limit), safePage, totalPages, total);
+        return;
+      }
+
+      const tbody = document.querySelector("#users-table tbody");
+      tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; color:var(--gold); padding:18px;">🪙 Finding users with ${Number(coinsFilter).toLocaleString()} coins...</td></tr>`;
+
+      try {
+        const firstParams = new URLSearchParams({
+          page: 1,
+          limit: 100,
+          search,
+          status,
+          activity,
+          sort,
+          min_coins: coinsFilter,
+          coins_mode: matchMode
+        });
+
+        const firstRes = await fetch(`${API_BASE}/users?${firstParams.toString()}`, { headers: getHeaders(), signal });
+        const firstData = await firstRes.json();
+
+        if (firstData.coinFilterApplied === true) {
+          const serverParams = new URLSearchParams({
+            page: currentUsersPage,
+            limit,
+            search,
+            status,
+            activity,
+            sort,
+            min_coins: coinsFilter,
+            coins_mode: matchMode
+          });
+          const pageRes = currentUsersPage === 1 && limit === 100
+            ? firstData
+            : await (await fetch(`${API_BASE}/users?${serverParams.toString()}`, { headers: getHeaders(), signal })).json();
+          renderUsersRows(pageRes.users || [], pageRes.page || 1, pageRes.totalPages || 1, pageRes.total || 0);
+          return;
+        }
+
+        let allMatched = (firstData.users || []).filter(u => matchesCoinsFilter(u, coinsFilter, matchMode));
+        const totalServerPages = firstData.totalPages || 1;
+
+        if (totalServerPages > 1) {
+          const batchSize = 5;
+          for (let pStart = 2; pStart <= totalServerPages; pStart += batchSize) {
+            const batchPromises = [];
+            for (let p = pStart; p < Math.min(pStart + batchSize, totalServerPages + 1); p++) {
+              const pParams = new URLSearchParams({ page: p, limit: 100, search, status, activity, sort });
+              batchPromises.push(
+                fetch(`${API_BASE}/users?${pParams.toString()}`, { headers: getHeaders(), signal }).then(r => r.json())
+              );
+            }
+            const batchResults = await Promise.all(batchPromises);
+            for (let b = 0; b < batchResults.length; b++) {
+              const pageUsers = batchResults[b].users || [];
+              for (let j = 0; j < pageUsers.length; j++) {
+                if (matchesCoinsFilter(pageUsers[j], coinsFilter, matchMode)) {
+                  allMatched.push(pageUsers[j]);
+                }
+              }
+            }
+          }
+        }
+
+        coinsFilterCache = { key: cacheKey, users: allMatched };
+
+        const statusText = document.getElementById('coin-filter-status-text');
+        if (statusText) {
+          const numStr = Number(coinsFilter).toLocaleString();
+          statusText.innerHTML = matchMode === 'exact'
+            ? `Found <strong style="color:var(--primary);">${allMatched.length.toLocaleString()}</strong> user(s) with <strong style="color:var(--gold);">exactly ${numStr} coins</strong>`
+            : `Found <strong style="color:var(--primary);">${allMatched.length.toLocaleString()}</strong> user(s) with <strong style="color:var(--gold);">${numStr}+ coins</strong>`;
+        }
+
+        const total = allMatched.length;
+        const totalPages = Math.max(1, Math.ceil(total / limit));
+        const safePage = Math.min(currentUsersPage, totalPages);
+        currentUsersPage = safePage;
+        const start = (safePage - 1) * limit;
+        renderUsersRows(allMatched.slice(start, start + limit), safePage, totalPages, total);
+      } catch (err) {
+        if (err.name !== 'AbortError') {
+          tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; color:var(--danger);">Failed to load users.</td></tr>`;
+        }
       }
     }
 
-    async function clearAllWinnerHistory() {
-      if (!confirm('⚠️ Are you sure you want to delete ALL winner history records? This cannot be undone.')) return;
+    async function editUserCoins(id, username) {
+      const val = prompt(`Adjust coins for @${username} (+/-):`);
+      if (!val) return;
+      const amt = parseInt(val, 10);
+      if (isNaN(amt)) return alert("Invalid amount");
+
+      const res = await fetch(`${API_BASE}/users/${id}/coins`, {
+        method: "POST",
+        headers: getHeaders(),
+        body: JSON.stringify({ amount: amt })
+      });
+      if ((await res.json()).success) {
+        invalidateCoinsCacheAndLoad(currentUsersPage);
+        loadDashboardStats();
+      }
+    }
+
+    async function resetUserPassword(id, username) {
+      const pw = prompt(`New password for @${username} (min 6 chars):`);
+      if (!pw || pw.length < 6) return alert("Min 6 chars");
+
+      const res = await fetch(`${API_BASE}/users/${id}/password`, {
+        method: "POST",
+        headers: getHeaders(),
+        body: JSON.stringify({ password: pw })
+      });
+      if ((await res.json()).success) alert("Password changed!");
+    }
+
+    async function toggleUserBan(id, shouldBan) {
+      let reason = null;
+      if (shouldBan) {
+        reason = prompt("Enter reason for ban:");
+        if (reason === null) return;
+        reason = reason.trim();
+        if (!reason) {
+          return alert("Please enter a reason for banning this user.");
+        }
+      } else {
+        if (!confirm("Confirm UNBAN?")) return;
+      }
+
+      await fetch(`${API_BASE}/users/${id}/ban`, {
+        method: "POST",
+        headers: getHeaders(),
+        body: JSON.stringify({ isBanned: shouldBan, reason })
+      });
+      invalidateCoinsCacheAndLoad(currentUsersPage);
+    }
+
+    async function deleteUserPermanently(userId, username) {
+      if (prompt(`Type '${username}' to confirm permanent deletion:`) !== username) return;
+      const res = await fetch(`${API_BASE}/users/${userId}/delete`, { method: "POST", headers: getHeaders() });
+      if ((await res.json()).success) {
+        invalidateCoinsCacheAndLoad(currentUsersPage);
+        loadDashboardStats();
+      }
+    }
+
+    // =========================================================================
+    // PUSH NOTIFICATIONS
+    // =========================================================================
+    function openNotifyModal(userId, username, hasFcm) {
+      document.getElementById('notify-modal-user-id').value = userId;
+      document.getElementById('notify-modal-title').innerText = `Notify @${username}`;
+      document.getElementById('notify-modal-subtitle').innerText = hasFcm
+        ? `User #${userId} • 🔔 FCM Push Enabled`
+        : `User #${userId} • ⚠️ No FCM token registered yet`;
+      document.getElementById('notify-modal-input-title').value = '';
+      document.getElementById('notify-modal-input-body').value = '';
+      document.getElementById('notify-modal-input-screen').value = '';
+      document.getElementById('notify-modal').style.display = 'flex';
+    }
+
+    function closeNotifyModal() {
+      document.getElementById('notify-modal').style.display = 'none';
+    }
+
+    async function submitQuickUserNotification(e) {
+      e.preventDefault();
+      const btn = document.getElementById('notify-modal-submit-btn');
+      btn.disabled = true;
+      btn.innerText = 'Sending...';
+
       try {
-        const res = await fetch(`${API_BASE}/admin/winners/clear`, {
-          method: 'DELETE',
-          headers: { 'Authorization': `Bearer ${adminToken}` }
+        const res = await fetch(`${API_BASE}/notifications/send-user`, {
+          method: 'POST',
+          headers: getHeaders(),
+          body: JSON.stringify({
+            userId: document.getElementById('notify-modal-user-id').value,
+            title: document.getElementById('notify-modal-input-title').value.trim(),
+            body: document.getElementById('notify-modal-input-body').value.trim(),
+            screen: document.getElementById('notify-modal-input-screen').value
+          })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          alert(data.message || 'Notification sent!');
+          closeNotifyModal();
+          if (activeTabId === 'tab-notifications') loadNotificationsTab();
+        } else {
+          alert(data.error || 'Failed to send notification');
+        }
+      } catch (_) {
+        alert('Server error sending notification');
+      } finally {
+        btn.disabled = false;
+        btn.innerText = '🔔 Send Notification';
+      }
+    }
+
+    function toggleNotifTargetInput() {
+      const mode = document.getElementById('notif-target-mode').value;
+      document.getElementById('notif-specific-user-group').style.display =
+        mode === 'specific_user' ? 'block' : 'none';
+    }
+
+    function selectUserForNotification(username) {
+      const modeEl = document.getElementById('notif-target-mode');
+      modeEl.value = 'specific_user';
+      toggleNotifTargetInput();
+      document.getElementById('notif-specific-user').value = `@${username}`;
+      document.getElementById('notif-title').focus();
+      document.getElementById('tab-notifications').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function renderFcmUsersTable() {
+      const q = (document.getElementById('fcm-users-search')?.value || '').trim().toLowerCase().replace(/^@/, '');
+      const tbody = document.querySelector('#fcm-enabled-users-table tbody');
+      if (!tbody) return;
+
+      const filtered = (fcmUsersCache || []).filter(u => {
+        if (!q) return true;
+        return (
+          String(u.id) === q ||
+          String(u.username || '').toLowerCase().includes(q) ||
+          String(u.full_name || '').toLowerCase().includes(q) ||
+          String(u.email || '').toLowerCase().includes(q)
+        );
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--text-muted);">No users with FCM enabled found.</td></tr>`;
+        return;
+      }
+
+      const rows = [];
+      for (let i = 0; i < filtered.length; i++) {
+        const u = filtered[i];
+        const act = formatActivityStatus(u.last_active_at);
+        rows.push(`
+          <tr>
+            <td>#${u.id}</td>
+            <td><strong>@${esc(u.username)}</strong><br><span style="font-size:11px; color:var(--text-muted);">${esc(u.full_name || '')}</span></td>
+            <td>${esc(u.email || '')}</td>
+            <td>${act.html}</td>
+            <td style="font-size:11px; color:var(--text-muted);">${formatDate(u.fcm_updated_at)}</td>
+            <td style="white-space:nowrap;">
+              <button class="btn-action btn-act-pass" onclick="selectUserForNotification('${esc(u.username)}')">🎯 Target</button>
+              <button class="btn-action btn-act-warn" onclick="openNotifyModal(${u.id}, '${esc(u.username)}', true)">🔔 Notify</button>
+            </td>
+          </tr>
+        `);
+      }
+      tbody.innerHTML = rows.join('');
+    }
+
+    async function loadNotificationsTab() {
+      try {
+        const res = await fetch(`${API_BASE}/notifications/stats`, { headers: getHeaders() });
+        if (!res.ok) return;
+        const data = await res.json();
+        const s = data.stats || {};
+
+        document.getElementById('notif-stat-fcm').innerText = (s.fcmUsers || 0).toLocaleString();
+        document.getElementById('notif-stat-active').innerText = (s.active24h || 0).toLocaleString();
+        document.getElementById('notif-stat-in3').innerText = (s.inactive3d || 0).toLocaleString();
+        document.getElementById('notif-stat-in7').innerText = (s.inactive7d || 0).toLocaleString();
+
+        fcmUsersCache = data.fcmUsersList || [];
+        const dl = document.getElementById('fcm-users-datalist');
+        if (dl) {
+          dl.innerHTML = fcmUsersCache.map(u => `<option value="@${esc(u.username)}">${esc(u.full_name || '')} (#${u.id})</option>`).join('');
+        }
+        renderFcmUsersTable();
+
+        const tbody = document.querySelector('#notifications-history-table tbody');
+        const list = data.history || [];
+        if (list.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--text-muted);">No notifications sent yet.</td></tr>`;
+          return;
+        }
+
+        const rows = [];
+        list.forEach(n => {
+          rows.push(`
+            <tr>
+              <td>#${n.id}</td>
+              <td style="font-size:11px; color:var(--text-muted); white-space:nowrap;">${formatDate(n.created_at)}</td>
+              <td><strong>@${esc(n.admin_username)}</strong></td>
+              <td><span class="badge badge-info">${esc(n.target_label || n.target_type)}</span></td>
+              <td><strong>${esc(n.title)}</strong><br><span style="font-size:11px; color:var(--text-muted);">${esc(n.body)}</span></td>
+              <td><span style="color:var(--primary); font-weight:800;">${n.success_count}</span> / ${n.targeted_count}${n.failure_count > 0 ? ` <span style="color:var(--danger); font-size:10px;">(${n.failure_count} failed)</span>` : ''}</td>
+            </tr>
+          `);
+        });
+        tbody.innerHTML = rows.join('');
+      } catch (_) {}
+    }
+
+    async function handleSendPushNotification(e) {
+      e.preventDefault();
+      const mode = document.getElementById('notif-target-mode').value;
+      const title = document.getElementById('notif-title').value.trim();
+      const body = document.getElementById('notif-body').value.trim();
+      const screen = document.getElementById('notif-screen').value;
+      const specificUser = document.getElementById('notif-specific-user').value.trim();
+
+      if (mode === 'specific_user' && !specificUser) {
+        return alert('Please enter a User ID or @username.');
+      }
+
+      if (mode !== 'specific_user') {
+        if (!confirm(`Send "${title}" to ${document.getElementById('notif-target-mode').selectedOptions[0].text}?`)) {
+          return;
+        }
+      }
+
+      const btn = document.getElementById('notif-send-btn');
+      btn.disabled = true;
+      btn.innerText = 'Sending...';
+
+      try {
+        const endpoint = mode === 'specific_user'
+          ? `${API_BASE}/notifications/send-user`
+          : `${API_BASE}/notifications/send-all`;
+
+        const payload = mode === 'specific_user'
+          ? { usernameOrId: specificUser, title, body, screen }
+          : { audience: mode, title, body, screen };
+
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: getHeaders(),
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          alert(data.message || 'Notification sent!');
+          e.target.reset();
+          toggleNotifTargetInput();
+          loadNotificationsTab();
+        } else {
+          alert(data.error || 'Failed to send notification');
+        }
+      } catch (_) {
+        alert('Server error sending notification');
+      } finally {
+        btn.disabled = false;
+        btn.innerText = '🚀 Send Push Notification';
+      }
+    }
+
+    // =========================================================================
+    // REFERRALS SECTION
+    // =========================================================================
+    function debouncedReferralsSearch() {
+      clearTimeout(refSearchTimer);
+      refSearchTimer = setTimeout(() => loadReferralsList(1), 250);
+    }
+
+    async function loadReferralsList(page = 1) {
+      currentReferralsPage = Math.max(1, page);
+      const search = document.getElementById('referrals-search').value.trim();
+      const limit = document.getElementById('referrals-limit-select').value;
+      const params = new URLSearchParams({ page: currentReferralsPage, limit, search });
+
+      try {
+        const res = await fetch(`${API_BASE}/referrals?${params.toString()}`, { headers: getHeaders() });
+        const data = await res.json();
+        const referrers = data.referrers || [];
+        const tbody = document.querySelector("#referrals-table tbody");
+
+        document.getElementById('referrals-summary-text').innerText =
+          `${(data.total || 0).toLocaleString()} referrers • ${(data.totalReferredUsers || 0).toLocaleString()} total referred players`;
+
+        if (referrers.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; color:var(--text-muted);">No referral records found.</td></tr>`;
+          renderPagination('referrals-pagination', 1, 1, 0, 'loadReferralsList');
+          return;
+        }
+
+        const rows = [];
+        for (let i = 0; i < referrers.length; i++) {
+          const r = referrers[i];
+          const txCoins = Number(r.referral_tx_coins || 0);
+          const estBonus = Number(r.referral_count || 0) * 100;
+          rows.push(`
+            <tr>
+              <td>#${r.id}</td>
+              <td><strong>@${esc(r.username)}</strong><br><span style="font-size:10.5px; color:var(--text-muted);">${esc(r.email)}</span></td>
+              <td><span class="badge badge-info">${esc(r.referral_code)}</span></td>
+              <td style="color:var(--primary); font-weight:800;">${r.referral_count}</td>
+              <td>${r.active_referrals || 0}</td>
+              <td><span style="color:var(--warning); font-weight:700;">${txCoins.toLocaleString()}</span><br><span style="font-size:10px; color:var(--text-muted);">Min Bonus: ${estBonus.toLocaleString()}</span></td>
+              <td>${(r.balance || 0).toLocaleString()}</td>
+              <td style="font-size:11px; color:var(--text-muted);">${formatDate(r.last_referral_at)}</td>
+              <td style="white-space:nowrap;">
+                <button class="btn-action btn-act-pass" onclick="openReferralModal(${r.id}, '${esc(r.username)}')">View (${r.referral_count})</button>
+                <button class="btn-action btn-act-danger" onclick="deleteAllReferrals(${r.id}, '${esc(r.username)}', ${r.referral_count})">Delete All</button>
+              </td>
+            </tr>
+          `);
+        }
+        tbody.innerHTML = rows.join('');
+        renderPagination('referrals-pagination', data.page, data.totalPages, data.total, 'loadReferralsList');
+      } catch (_) {}
+    }
+
+    async function deleteAllReferrals(referrerId, username, count) {
+      const confirmInput = prompt(
+        `WARNING: This will permanently DELETE all ${count} referred users of @${username}, remove ALL their referral commission coins AND deduct ${count * 100} bonus coins (100/referral) from @${username}.\n\nType "${username}" to confirm:`
+      );
+      if (confirmInput !== username) return;
+
+      try {
+        const res = await fetch(`${API_BASE}/referrals/${referrerId}/delete-all`, {
+          method: 'POST',
+          headers: getHeaders()
         });
         const data = await res.json();
         if (data.success) {
-          alert(data.message);
-          loadWinnersLedger();
+          alert(
+            `Done!\nDeleted Referred Users: ${data.deletedCount}\nCommission Removed: ${data.commissionRemoved} coins\nBonus Removed (100/ref): ${data.bonusRemoved} coins\nTotal Deducted from @${username}: ${data.totalClawback} coins`
+          );
+          closeReferralModal();
+          loadReferralsList(currentReferralsPage);
+          loadDashboardStats();
+          if (activeTabId === 'tab-users') invalidateCoinsCacheAndLoad(currentUsersPage);
         } else {
-          alert(data.error || 'Failed to clear history');
+          alert(data.error || 'Failed to delete referrals');
         }
-      } catch (e) {
-        alert('Error: ' + e.message);
+      } catch (_) {
+        alert('Server error while deleting referrals');
       }
     }
+
+    function deleteAllReferralsForModal() {
+      if (!currentRefUsersReferrerId) return;
+      const countText = document.getElementById('ref-modal-subtitle').innerText;
+      const m = countText.match(/Total Referred:\s*(\d+)/);
+      const count = m ? parseInt(m[1], 10) : 0;
+      deleteAllReferrals(currentRefUsersReferrerId, currentRefUsersReferrerName, count);
+    }
+
+    function openReferralModal(referrerId, referrerUsername = '') {
+      currentRefUsersReferrerId = referrerId;
+      currentRefUsersReferrerName = referrerUsername;
+      document.getElementById('ref-modal-search').value = '';
+      document.getElementById('referral-modal').style.display = 'flex';
+      loadReferredUsers(1);
+    }
+
+    function closeReferralModal() {
+      document.getElementById('referral-modal').style.display = 'none';
+      currentRefUsersReferrerId = null;
+      currentRefUsersReferrerName = '';
+    }
+
+    function debouncedRefUsersSearch() {
+      clearTimeout(refUsersSearchTimer);
+      refUsersSearchTimer = setTimeout(() => loadReferredUsers(1), 250);
+    }
+
+    async function loadReferredUsers(page = 1) {
+      if (!currentRefUsersReferrerId) return;
+      currentRefUsersPage = Math.max(1, page);
+      const search = document.getElementById('ref-modal-search').value.trim();
+      const params = new URLSearchParams({ page: currentRefUsersPage, limit: 20, search });
+
+      try {
+        const res = await fetch(`${API_BASE}/referrals/${currentRefUsersReferrerId}/users?${params.toString()}`, { headers: getHeaders() });
+        const data = await res.json();
+        const ref = data.referrer || {};
+        currentRefUsersReferrerName = ref.username || currentRefUsersReferrerName;
+        document.getElementById('ref-modal-title').innerText = `Users Referred by @${ref.username || currentRefUsersReferrerId}`;
+        document.getElementById('ref-modal-subtitle').innerText =
+          `Referrer ID #${ref.id || currentRefUsersReferrerId} • Code: ${ref.referral_code || '—'} • Balance: ${(ref.balance || 0).toLocaleString()} • Total Referred: ${data.total || 0}`;
+
+        const delAllBtn = document.getElementById('ref-modal-delete-all-btn');
+        if (delAllBtn) delAllBtn.style.display = (data.total || 0) > 0 ? 'inline-flex' : 'none';
+
+        const users = data.users || [];
+        const tbody = document.querySelector("#ref-users-table tbody");
+
+        if (users.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:var(--text-muted);">No referred users found.</td></tr>`;
+          renderPagination('ref-users-pagination', 1, 1, 0, 'loadReferredUsers');
+          return;
+        }
+
+        const rows = [];
+        for (let i = 0; i < users.length; i++) {
+          const u = users[i];
+          const statusBadge = u.is_banned === 1
+            ? `<span class="badge badge-banned">Banned</span>`
+            : `<span class="badge badge-active">Active</span>`;
+          rows.push(`
+            <tr>
+              <td>#${u.id}</td>
+              <td><strong>@${esc(u.username)}</strong></td>
+              <td>${esc(u.email)}</td>
+              <td style="color:var(--primary); font-weight:800;">${(u.balance || 0).toLocaleString()}</td>
+              <td>🔥 ${u.current_streak || 0}d</td>
+              <td>${statusBadge}</td>
+              <td style="font-size:11px; color:var(--text-muted);">${formatDate(u.created_at)}</td>
+              <td style="white-space:nowrap;">
+                <button class="btn-action btn-act-danger" onclick="deleteSingleReferredUser(${u.id}, '${esc(u.username)}')">Delete + Clawback</button>
+              </td>
+            </tr>
+          `);
+        }
+        tbody.innerHTML = rows.join('');
+        renderPagination('ref-users-pagination', data.page, data.totalPages, data.total, 'loadReferredUsers');
+      } catch (_) {}
+    }
+
+    async function deleteSingleReferredUser(userId, username) {
+      if (!confirm(`Delete referred user @${username} and deduct 100 bonus coins + linked commission coins from @${currentRefUsersReferrerName}?`)) {
+        return;
+      }
+
+      try {
+        const res = await fetch(`${API_BASE}/referrals/user/${userId}/delete`, {
+          method: 'POST',
+          headers: getHeaders()
+        });
+        const data = await res.json();
+        if (data.success) {
+          alert(
+            `Deleted @${data.deletedUsername}.\nRemoved ${data.bonusRemoved} bonus + ${data.commissionRemoved} commission = ${data.totalClawback} total coins from referrer.`
+          );
+          loadReferredUsers(currentRefUsersPage);
+          loadReferralsList(currentReferralsPage);
+          loadDashboardStats();
+          if (activeTabId === 'tab-users') invalidateCoinsCacheAndLoad(currentUsersPage);
+        } else {
+          alert(data.error || 'Failed to delete referred user');
+        }
+      } catch (_) {
+        alert('Server error deleting referred user');
+      }
+    }
+
+    // =========================================================================
+    // SUBMISSIONS
+    // =========================================================================
+    function setSubmissionsStatus(status) {
+      currentSubStatus = status;
+      ['pending', 'approved', 'rejected'].forEach(s => {
+        const btn = document.getElementById(`sub-btn-${s}`);
+        if (btn) btn.className = s === status ? 'btn btn-primary' : 'btn btn-secondary';
+      });
+      loadSubmissionsList(1);
+    }
+
+    function debouncedSubSearch() {
+      clearTimeout(subSearchTimer);
+      subSearchTimer = setTimeout(() => loadSubmissionsList(1), 250);
+    }
+
+    async function loadSubmissionsList(page = 1) {
+      currentSubPage = Math.max(1, page);
+      const search = document.getElementById('sub-search').value.trim();
+      const params = new URLSearchParams({ status: currentSubStatus, page: currentSubPage, limit: 25, search });
+
+      try {
+        const res = await fetch(`${API_BASE}/task-submissions?${params.toString()}`, { headers: getHeaders() });
+        const data = await res.json();
+        const list = data.submissions || [];
+        const tbody = document.querySelector("#submissions-table tbody");
+
+        if (list.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--text-muted);">No ${esc(currentSubStatus)} submissions.</td></tr>`;
+          renderPagination('submissions-pagination', 1, 1, 0, 'loadSubmissionsList');
+          return;
+        }
+
+        const rows = [];
+        for (let i = 0; i < list.length; i++) {
+          const s = list[i];
+          const thumb = s.screenshot_path
+            ? `<img src="${esc(s.screenshot_path)}" class="proof-thumb" loading="lazy" onclick="openImageModal('${esc(s.screenshot_path)}')">`
+            : 'None';
+
+          const action = s.status === 'pending'
+            ? `<button class="btn-action btn-act-coins" onclick="approveSubmission(${s.id})">Approve</button>
+               <button class="btn-action btn-act-danger" onclick="rejectSubmission(${s.id})">Reject</button>`
+            : `<span style="font-size:11px; color:var(--text-muted);">${esc(s.rejection_reason || s.status)}</span>`;
+
+          rows.push(`
+            <tr>
+              <td>#${s.id}</td>
+              <td><strong>@${esc(s.username)}</strong></td>
+              <td>${esc(s.task_title)}</td>
+              <td>${esc(s.proof_text || '')}</td>
+              <td>${thumb}</td>
+              <td><span class="badge ${s.status === 'approved' ? 'badge-active' : (s.status === 'rejected' ? 'badge-rejected' : 'badge-pending')}">${esc(s.status)}</span></td>
+              <td style="white-space:nowrap;">${action}</td>
+            </tr>
+          `);
+        }
+        tbody.innerHTML = rows.join('');
+        renderPagination('submissions-pagination', data.page, data.totalPages, data.total, 'loadSubmissionsList');
+      } catch (_) {}
+    }
+
+    async function approveSubmission(id) {
+      const res = await fetch(`${API_BASE}/task-submissions/${id}/approve`, { method: "POST", headers: getHeaders() });
+      if ((await res.json()).success) {
+        loadSubmissionsList(currentSubPage);
+        loadDashboardStats();
+      }
+    }
+
+    async function rejectSubmission(id) {
+      const reason = prompt("Enter rejection reason:", "Unclear proof");
+      if (!reason) return;
+      const res = await fetch(`${API_BASE}/task-submissions/${id}/reject`, {
+        method: "POST",
+        headers: getHeaders(),
+        body: JSON.stringify({ reason })
+      });
+      if ((await res.json()).success) {
+        loadSubmissionsList(currentSubPage);
+        loadDashboardStats();
+      }
+    }
+
+    // =========================================================================
+    // CONFIG
+    // =========================================================================
+    async function loadConfig() {
+      try {
+        const res = await fetch(`${API_BASE}/config`, { headers: getHeaders() });
+        const config = await res.json();
+        document.getElementById('config-min').value = config.min_version || "1.0.0";
+        document.getElementById('config-url').value = config.update_url || "";
+        document.getElementById('config-force').value = config.force_update || "false";
+      } catch (_) {}
+    }
+
+    async function updateSystemConfig() {
+      const res = await fetch(`${API_BASE}/config/update`, {
+        method: "POST",
+        headers: getHeaders(),
+        body: JSON.stringify({
+          min_version: document.getElementById('config-min').value.trim(),
+          update_url: document.getElementById('config-url').value.trim(),
+          force_update: document.getElementById('config-force').value
+        })
+      });
+      if ((await res.json()).success) alert("Configuration saved!");
+    }
+
+    // =========================================================================
+    // MASTER ADMIN: ADMINS, ONLINE TIME, PASSWORD & JUMP TO ACTIVITY
+    // =========================================================================
+    async function loadAdminUsersList() {
+      try {
+        const res = await fetch(`${API_BASE}/admins`, { headers: getHeaders() });
+        if (!res.ok) return;
+        adminsCache = await res.json();
+        adminsLoadedAt = Date.now();
+        renderAdminsTable();
+
+        if (liveDurationTimer) clearInterval(liveDurationTimer);
+        liveDurationTimer = setInterval(() => {
+          if (activeTabId === 'tab-admins') renderAdminsTable();
+        }, 1000);
+      } catch (_) {}
+    }
+
+    function renderAdminsTable() {
+      const tbody = document.querySelector("#admins-table tbody");
+      const extraSec = Math.floor((Date.now() - adminsLoadedAt) / 1000);
+      const rows = [];
+
+      (adminsCache || []).forEach(a => {
+        const isOnline = a.is_online === 1;
+        const liveAdd = isOnline ? extraSec : 0;
+        const todayStr = formatDuration((a.daily_online_seconds || 0) + liveAdd);
+        const totalStr = formatDuration((a.total_online_seconds || 0) + liveAdd);
+
+        const statusBadge = isOnline
+          ? `<span class="badge badge-active">🟢 Online</span>`
+          : `<span class="badge badge-offline">⚪ Offline</span>`;
+
+        const toggleBtn = `<button class="btn-action ${isOnline ? 'btn-act-warn' : 'btn-act-coins'}" onclick="toggleOtherAdminStatus(${a.id}, ${!isOnline})">${isOnline ? 'Set Offline' : 'Set Online'}</button>`;
+        const activityBtn = `<button class="btn-action btn-act-gray" onclick="viewAdminActivity('${esc(a.username)}')">Activity</button>`;
+        const pwBtn = `<button class="btn-action btn-act-pass" onclick="changeAdminPassword('${esc(a.username)}')">PW</button>`;
+        const delBtn = a.username !== 'admin'
+          ? `<button class="btn-action btn-act-danger" onclick="deleteAdmin('${esc(a.username)}')">Del</button>`
+          : `<span class="badge badge-info">Root</span>`;
+
+        rows.push(`
+          <tr>
+            <td>#${a.id}</td>
+            <td><strong>@${esc(a.username)}</strong></td>
+            <td>${esc(a.full_name || 'Admin')}</td>
+            <td>${statusBadge}</td>
+            <td style="color:var(--info); font-weight:700;">${todayStr}</td>
+            <td style="color:var(--primary); font-weight:800;">${totalStr}</td>
+            <td style="font-size:11px; color:var(--text-muted);">${formatDate(a.last_login_at)}</td>
+            <td><strong>${a.action_count || 0}</strong></td>
+            <td style="white-space:nowrap;">${toggleBtn} ${activityBtn} ${pwBtn} ${delBtn}</td>
+          </tr>
+        `);
+      });
+
+      tbody.innerHTML = rows.join('') || `<tr><td colspan="9" style="text-align:center;">No admins found.</td></tr>`;
+    }
+
+    function viewAdminActivity(username) {
+      const navItem = document.getElementById('nav-tab-logs');
+      const select = document.getElementById('logs-admin-filter');
+      if (select) {
+        const exists = Array.from(select.options).some(o => o.value === username);
+        if (!exists) {
+          const opt = document.createElement('option');
+          opt.value = username;
+          opt.textContent = `@${username}`;
+          select.appendChild(opt);
+        }
+        select.value = username;
+      }
+      document.getElementById('logs-action-filter').value = 'ALL';
+      document.getElementById('logs-search').value = '';
+      currentLogsPage = 1;
+      switchTab('tab-activity-logs', navItem);
+    }
+
+    async function toggleOtherAdminStatus(adminId, wantOnline) {
+      const res = await fetch(`${API_BASE}/admins/${adminId}/status`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({ is_online: wantOnline })
+      });
+      if ((await res.json()).success) {
+        if (currentAdmin && currentAdmin.id === adminId) {
+          currentAdmin.is_online = wantOnline;
+          applyAdminIdentityUI();
+        }
+        loadAdminUsersList();
+      }
+    }
+
+    async function handleCreateAdmin(e) {
+      e.preventDefault();
+      const res = await fetch(`${API_BASE}/admins/create`, {
+        method: "POST",
+        headers: getHeaders(),
+        body: JSON.stringify({
+          username: document.getElementById('new-admin-user').value.trim(),
+          full_name: document.getElementById('new-admin-name').value.trim(),
+          password: document.getElementById('new-admin-pass').value.trim()
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        alert(data.message || "Admin created!");
+        e.target.reset();
+        loadAdminUsersList();
+      } else {
+        alert(data.error || "Failed to create admin");
+      }
+    }
+
+    async function changeAdminPassword(username) {
+      const pw = prompt(`New password for admin @${username} (min 6 chars):`);
+      if (!pw || pw.trim().length < 6) return alert("Password must be at least 6 characters");
+      const res = await fetch(`${API_BASE}/admins/password`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({ username, password: pw.trim() })
+      });
+      const data = await res.json();
+      if (data.success) {
+        alert(data.message || 'Password updated');
+        loadAdminUsersList();
+      } else {
+        alert(data.error || 'Failed');
+      }
+    }
+
+    async function deleteAdmin(u) {
+      if (!confirm(`Delete admin @${u}?`)) return;
+      await fetch(`${API_BASE}/admins/delete`, {
+        method: "POST",
+        headers: getHeaders(),
+        body: JSON.stringify({ username: u })
+      });
+      loadAdminUsersList();
+    }
+
+    // =========================================================================
+    // MASTER ADMIN: ACTIVITY LOGS
+    // =========================================================================
+    function debouncedLogsSearch() {
+      clearTimeout(logsSearchTimer);
+      logsSearchTimer = setTimeout(() => loadActivityLogs(1), 250);
+    }
+
+    async function loadActivityLogs(page = 1) {
+      currentLogsPage = Math.max(1, page);
+      const admin_username = document.getElementById('logs-admin-filter').value;
+      const action_type = document.getElementById('logs-action-filter').value;
+      const search = document.getElementById('logs-search').value.trim();
+
+      const params = new URLSearchParams({
+        page: currentLogsPage,
+        limit: 25,
+        admin_username,
+        action_type,
+        search
+      });
+
+      try {
+        const res = await fetch(`${API_BASE}/activity-logs?${params.toString()}`, { headers: getHeaders() });
+        if (!res.ok) return;
+        const data = await res.json();
+
+        const adminSelect = document.getElementById('logs-admin-filter');
+        if (Array.isArray(data.adminsList)) {
+          const prevVal = adminSelect.value;
+          const existing = new Set(Array.from(adminSelect.options).map(o => o.value));
+          data.adminsList.forEach(uname => {
+            if (!existing.has(uname)) {
+              const opt = document.createElement('option');
+              opt.value = uname;
+              opt.textContent = `@${uname}`;
+              adminSelect.appendChild(opt);
+            }
+          });
+          adminSelect.value = prevVal;
+        }
+
+        const logs = data.logs || [];
+        const tbody = document.querySelector("#activity-logs-table tbody");
+
+        if (logs.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--text-muted);">No activity logs match your filter.</td></tr>`;
+          renderPagination('logs-pagination', 1, 1, 0, 'loadActivityLogs');
+          return;
+        }
+
+        const rows = [];
+        for (let i = 0; i < logs.length; i++) {
+          const l = logs[i];
+          let badgeCls = 'badge-info';
+          if (l.action_type.includes('APPROVED') || l.action_type.includes('ONLINE') || l.action_type.includes('CREATED') || l.action_type.includes('NOTIFICATION')) {
+            badgeCls = 'badge-active';
+          } else if (l.action_type.includes('REJECTED') || l.action_type.includes('BANNED') || l.action_type.includes('DELETED') || l.action_type.includes('PURGED') || l.action_type.includes('OFFLINE')) {
+            badgeCls = 'badge-banned';
+          } else if (l.action_type.includes('COINS') || l.action_type.includes('PASSWORD')) {
+            badgeCls = 'badge-pending';
+          }
+
+          rows.push(`
+            <tr>
+              <td>#${l.id}</td>
+              <td style="font-size:11px; color:var(--text-muted); white-space:nowrap;">${formatDate(l.created_at)}</td>
+              <td><strong>@${esc(l.admin_username)}</strong> ${l.admin_id ? `<span style="color:var(--text-muted); font-size:10px;">(#${l.admin_id})</span>` : ''}</td>
+              <td><span class="badge ${badgeCls}">${esc(l.action_type)}</span></td>
+              <td>${esc(l.target_label || l.target_id || '—')}</td>
+              <td style="max-width:340px;">${esc(l.details || '')}</td>
+            </tr>
+          `);
+        }
+        tbody.innerHTML = rows.join('');
+        renderPagination('logs-pagination', data.page, data.totalPages, data.total, 'loadActivityLogs');
+      } catch (_) {}
+    }
+
+    checkSession();
   </script>
 </body>
 </html>
