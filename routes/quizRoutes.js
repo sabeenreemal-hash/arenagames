@@ -6,46 +6,6 @@ const crypto = require('crypto');
 const db = require('../database');
 const authenticateToken = require('../middleware/auth');
 
-// Auto-ensure required tables exist with ZERO constraint conflicts
-db.serialize(() => {
-  db.run(`
-    CREATE TABLE IF NOT EXISTS quiz_26_questions (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      quiz_type TEXT NOT NULL CHECK(quiz_type IN ('ALL', 'TYPE_A', 'TYPE_B')),
-      question_text TEXT NOT NULL,
-      option_a TEXT NOT NULL,
-      option_b TEXT NOT NULL,
-      option_c TEXT NOT NULL,
-      option_d TEXT NOT NULL,
-      correct_option TEXT NOT NULL CHECK(correct_option IN ('A', 'B', 'C', 'D')),
-      reward_coins INTEGER NOT NULL DEFAULT 100,
-      is_active INTEGER DEFAULT 1,
-      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-    )
-  `);
-
-  db.run(`
-    CREATE TABLE IF NOT EXISTS quiz_26_submissions (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      session_id TEXT NOT NULL UNIQUE,
-      user_id INTEGER NOT NULL,
-      quiz_type TEXT NOT NULL,
-      question_id INTEGER NOT NULL,
-      question_text TEXT NOT NULL,
-      selected_option TEXT NOT NULL,
-      assigned_admin TEXT NOT NULL,
-      status TEXT DEFAULT 'PENDING',
-      reward_coins INTEGER NOT NULL DEFAULT 100,
-      is_reward_credited INTEGER DEFAULT 1,
-      timer_expires_at DATETIME,
-      reviewed_by TEXT DEFAULT NULL,
-      reviewed_at DATETIME DEFAULT NULL,
-      rejection_reason TEXT DEFAULT NULL,
-      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-    )
-  `);
-});
-
 function getNepalDateStr() {
   const d = new Date();
   const utc = d.getTime() + d.getTimezoneOffset() * 60000;
@@ -53,14 +13,15 @@ function getNepalDateStr() {
   return nepalTime.toISOString().split('T')[0];
 }
 
-// Safely parse ISO or SQLite datetime string as UTC milliseconds
-function parseUtcTime(isoOrSqlStr) {
-  if (!isoOrSqlStr) return 0;
-  let s = String(isoOrSqlStr).trim();
-  if (!s.includes('T')) {
-    s = s.replace(' ', 'T') + 'Z';
-  }
-  return new Date(s).getTime();
+function getSecondsUntilNepalMidnight() {
+  const d = new Date();
+  const utc = d.getTime() + d.getTimezoneOffset() * 60000;
+  const nepalTime = new Date(utc + 5.75 * 3600000);
+  
+  const nextMidnight = new Date(nepalTime);
+  nextMidnight.setHours(24, 0, 0, 0);
+  
+  return Math.max(0, Math.floor((nextMidnight.getTime() - nepalTime.getTime()) / 1000));
 }
 
 const ADMIN_ROTATION = ['Ruby', 'Subash', 'Sabeen'];
@@ -73,11 +34,12 @@ function getNextAssignedAdmin() {
 }
 
 // ---------------------------------------------------------------------------
-// 1. Home Status (Enforces independent 5-minute countdowns)
+// 1. Home Status (Tracks 20-20 Rounds & Countdown to Midnight Reset)
 // ---------------------------------------------------------------------------
 router.get('/home-status', authenticateToken, (req, res) => {
   const userId = req.user.id;
   const todayNepal = getNepalDateStr();
+  const secondsUntilReset = getSecondsUntilNepalMidnight();
 
   const querySessions = `
     SELECT * FROM quiz_sessions 
@@ -105,62 +67,59 @@ router.get('/home-status', authenticateToken, (req, res) => {
       const activeSessionA = (activeSessions || []).find((s) => s.quiz_type === 'TYPE_A') || null;
       const activeSessionB = (activeSessions || []).find((s) => s.quiz_type === 'TYPE_B') || null;
 
-      db.all(
-        `SELECT * FROM quiz_26_submissions WHERE user_id = ? ORDER BY id DESC`,
-        [userId],
-        (sErr, submissions) => {
-          const subA = (submissions || []).find((s) => s.quiz_type === 'TYPE_A') || null;
-          const subB = (submissions || []).find((s) => s.quiz_type === 'TYPE_B') || null;
+      const allFinished = typeAUsed >= 20 && typeBUsed >= 20;
 
-          const formatState = (type, activeSession, sub, usedCount) => {
-            let waitingTimer = null;
-            let isTimerActive = false;
+      // Suggest the next quiz in the alternating loop
+      let suggestedNextType = 'TYPE_A';
+      if (typeAUsed > typeBUsed && typeBUsed < 20) {
+        suggestedNextType = 'TYPE_B';
+      } else if (typeAUsed >= 20 && typeBUsed < 20) {
+        suggestedNextType = 'TYPE_B';
+      } else if (typeBUsed >= 20 && typeAUsed < 20) {
+        suggestedNextType = 'TYPE_A';
+      }
 
-            if (sub && sub.status === 'PENDING' && sub.timer_expires_at) {
-              const expTime = parseUtcTime(sub.timer_expires_at);
-              const remSec = Math.max(0, Math.floor((expTime - Date.now()) / 1000));
-              if (remSec > 0) {
-                isTimerActive = true;
-                waitingTimer = {
-                  remainingSeconds: remSec,
-                  expiresAt: sub.timer_expires_at,
-                };
+      res.json({
+        success: true,
+        nepalDate: todayNepal,
+        secondsUntilReset,
+        allFinished,
+        suggestedNextType: allFinished ? null : suggestedNextType,
+        typeA: {
+          quizType: 'TYPE_A',
+          dailyLimit: 20,
+          dailySessionsUsed: typeAUsed,
+          dailySessionsRemaining: Math.max(0, 20 - typeAUsed),
+          canStart: typeAUsed < 20,
+          activeSession: activeSessionA
+            ? {
+                sessionId: activeSessionA.id,
+                currentQuestionIndex: activeSessionA.current_question_index,
+                status: activeSessionA.status,
               }
-            }
-
-            return {
-              quizType: type,
-              dailyLimit: 20,
-              dailySessionsUsed: usedCount,
-              dailySessionsRemaining: Math.max(0, 20 - usedCount),
-              canStart: (20 - usedCount > 0) && !isTimerActive && (!activeSession || activeSession.status === 'COMPLETED'),
-              isTimerActive,
-              activeSession: activeSession
-                ? {
-                    sessionId: activeSession.id,
-                    currentQuestionIndex: activeSession.current_question_index,
-                    status: activeSession.status,
-                  }
-                : null,
-              submissionStatus: sub ? sub.status : null,
-              waitingTimer,
-            };
-          };
-
-          res.json({
-            success: true,
-            nepalDate: todayNepal,
-            typeA: formatState('TYPE_A', activeSessionA, subA, typeAUsed),
-            typeB: formatState('TYPE_B', activeSessionB, subB, typeBUsed),
-          });
-        }
-      );
+            : null,
+        },
+        typeB: {
+          quizType: 'TYPE_B',
+          dailyLimit: 20,
+          dailySessionsUsed: typeBUsed,
+          dailySessionsRemaining: Math.max(0, 20 - typeBUsed),
+          canStart: typeBUsed < 20,
+          activeSession: activeSessionB
+            ? {
+                sessionId: activeSessionB.id,
+                currentQuestionIndex: activeSessionB.current_question_index,
+                status: activeSessionB.status,
+              }
+            : null,
+        },
+      });
     });
   });
 });
 
 // ---------------------------------------------------------------------------
-// 2. Start Session (Locks ONLY the type on 5-min timer)
+// 2. Start Session
 // ---------------------------------------------------------------------------
 router.post('/start-session', authenticateToken, (req, res) => {
   const userId = req.user.id;
@@ -170,85 +129,62 @@ router.post('/start-session', authenticateToken, (req, res) => {
     return res.status(400).json({ success: false, error: 'Invalid quiz type.' });
   }
 
-  // Check 5-minute timer lock on THIS specific quiz type
+  const todayNepal = getNepalDateStr();
+
+  // Check 20-round limit per type
   db.get(
-    `SELECT * FROM quiz_26_submissions 
-     WHERE user_id = ? AND quiz_type = ? AND status = 'PENDING'
-     ORDER BY id DESC LIMIT 1`,
-    [userId, quizType],
-    (tErr, pendingSub) => {
-      if (pendingSub && pendingSub.timer_expires_at) {
-        const exp = parseUtcTime(pendingSub.timer_expires_at);
-        const remSec = Math.max(0, Math.floor((exp - Date.now()) / 1000));
-        if (remSec > 0) {
-          const otherType = quizType === 'TYPE_A' ? 'Type B' : 'Type A';
-          return res.status(400).json({
-            success: false,
-            error: `${quizType === 'TYPE_A' ? 'Quiz A' : 'Quiz B'} is in 5-minute review (${remSec}s remaining). You can play ${otherType} in the meantime!`,
-            isTimerActive: true,
-            remainingSeconds: remSec,
-          });
-        }
+    `SELECT COUNT(*) as count FROM quiz_sessions WHERE user_id = ? AND quiz_type = ? AND session_date = ? AND status IN ('TASK_SUBMITTED', 'COMPLETED')`,
+    [userId, quizType, todayNepal],
+    (err, row) => {
+      if (err) return res.status(500).json({ success: false, error: 'Limit verification failed' });
+      if (row && row.count >= 20) {
+        return res.status(403).json({
+          success: false,
+          error: `You have completed all 20 rounds of ${quizType === 'TYPE_A' ? 'Quiz A' : 'Quiz B'} for today! It will reset tomorrow at 12:00 AM.`,
+        });
       }
 
-      const todayNepal = getNepalDateStr();
-
-      // Check daily limit (20 sessions per type)
+      // Resume existing session if in-progress
       db.get(
-        `SELECT COUNT(*) as count FROM quiz_sessions WHERE user_id = ? AND quiz_type = ? AND session_date = ? AND status IN ('TASK_SUBMITTED', 'COMPLETED')`,
-        [userId, quizType, todayNepal],
-        (err, row) => {
-          if (err) return res.status(500).json({ success: false, error: 'Limit verification failed' });
-          if (row && row.count >= 20) {
-            return res.status(403).json({
-              success: false,
-              error: `Daily limit of 20 sessions for ${quizType} reached. Resets at 12:00 AM Nepal Time.`,
+        `SELECT * FROM quiz_sessions WHERE user_id = ? AND quiz_type = ? AND status IN ('IN_PROGRESS', 'QUESTIONS_COMPLETED')`,
+        [userId, quizType],
+        (activeErr, existingSession) => {
+          if (existingSession) {
+            return res.json({
+              success: true,
+              resumed: true,
+              sessionId: existingSession.id,
+              currentQuestionIndex: existingSession.current_question_index,
+              status: existingSession.status,
             });
           }
 
-          // Resume existing session if in-progress
-          db.get(
-            `SELECT * FROM quiz_sessions WHERE user_id = ? AND quiz_type = ? AND status IN ('IN_PROGRESS', 'QUESTIONS_COMPLETED')`,
-            [userId, quizType],
-            (activeErr, existingSession) => {
-              if (existingSession) {
-                return res.json({
-                  success: true,
-                  resumed: true,
-                  sessionId: existingSession.id,
-                  currentQuestionIndex: existingSession.current_question_index,
-                  status: existingSession.status,
-                });
+          // Generate 25 questions
+          db.all(
+            `SELECT id FROM quiz_questions WHERE is_active = 1 AND (quiz_type = 'ALL' OR quiz_type = ?) ORDER BY RANDOM() LIMIT 25`,
+            [quizType],
+            (qErr, qRows) => {
+              if (qErr || !qRows || qRows.length < 25) {
+                return res.status(500).json({ success: false, error: 'Not enough quiz questions in pool' });
               }
 
-              // Create new session
-              db.all(
-                `SELECT id FROM quiz_questions WHERE is_active = 1 AND (quiz_type = 'ALL' OR quiz_type = ?) ORDER BY RANDOM() LIMIT 25`,
-                [quizType],
-                (qErr, qRows) => {
-                  if (qErr || !qRows || qRows.length < 25) {
-                    return res.status(500).json({ success: false, error: 'Not enough quiz questions in pool' });
-                  }
+              const questionIds = qRows.map((q) => q.id);
+              const sessionId = `QUIZ_${quizType}_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
 
-                  const questionIds = qRows.map((q) => q.id);
-                  const sessionId = `QUIZ_${quizType}_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
+              db.run(
+                `INSERT INTO quiz_sessions (id, user_id, quiz_type, session_date, current_question_index, questions_list, status) 
+                 VALUES (?, ?, ?, ?, 1, ?, 'IN_PROGRESS')`,
+                [sessionId, userId, quizType, todayNepal, JSON.stringify(questionIds)],
+                (insertErr) => {
+                  if (insertErr) return res.status(500).json({ success: false, error: 'Failed to create quiz session' });
 
-                  db.run(
-                    `INSERT INTO quiz_sessions (id, user_id, quiz_type, session_date, current_question_index, questions_list, status) 
-                     VALUES (?, ?, ?, ?, 1, ?, 'IN_PROGRESS')`,
-                    [sessionId, userId, quizType, todayNepal, JSON.stringify(questionIds)],
-                    (insertErr) => {
-                      if (insertErr) return res.status(500).json({ success: false, error: 'Failed to create quiz session' });
-
-                      res.json({
-                        success: true,
-                        sessionId,
-                        quizType,
-                        currentQuestionIndex: 1,
-                        totalQuestions: 25,
-                      });
-                    }
-                  );
+                  res.json({
+                    success: true,
+                    sessionId,
+                    quizType,
+                    currentQuestionIndex: 1,
+                    totalQuestions: 25,
+                  });
                 }
               );
             }
@@ -313,7 +249,7 @@ router.get('/session/:sessionId/question', authenticateToken, (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// 4. Submit Answer for Questions 1 to 25 (NO COIN ADDED)
+// 4. Submit Answer for Questions 1 to 25
 // ---------------------------------------------------------------------------
 router.post('/session/:sessionId/answer', authenticateToken, (req, res) => {
   const userId = req.user.id;
@@ -399,12 +335,6 @@ router.get('/session/:sessionId/task', authenticateToken, (req, res) => {
 
     db.get('SELECT * FROM quiz_26_submissions WHERE session_id = ?', [sessionId], (sErr, sub) => {
       if (sub) {
-        let remainingSeconds = 0;
-        if (sub.status === 'PENDING' && sub.timer_expires_at) {
-          const exp = parseUtcTime(sub.timer_expires_at);
-          remainingSeconds = Math.max(0, Math.floor((exp - Date.now()) / 1000));
-        }
-
         return res.json({
           success: true,
           sessionId,
@@ -417,8 +347,6 @@ router.get('/session/:sessionId/task', authenticateToken, (req, res) => {
             status: sub.status,
             rewardCoins: sub.reward_coins,
             rejectionReason: sub.rejection_reason,
-            timerExpiresAt: sub.timer_expires_at,
-            remainingSeconds,
           },
         });
       }
@@ -467,7 +395,7 @@ router.get('/session/:sessionId/task', authenticateToken, (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// 6. Submit Question 26 -> BLOCKS REPEATED SUBMISSIONS WHILE PENDING
+// 6. Submit Question 26 -> Instant Coin Credit + Alternating Auto-Switch
 // ---------------------------------------------------------------------------
 router.post('/session/:sessionId/submit-task', authenticateToken, (req, res) => {
   const userId = req.user.id;
@@ -483,24 +411,18 @@ router.post('/session/:sessionId/submit-task', authenticateToken, (req, res) => 
       return res.status(404).json({ success: false, error: 'Quiz session not found.' });
     }
 
-    const quizType = session.quiz_type || 'TYPE_A';
-    const totalReward = quizType === 'TYPE_A' ? 100 : 50;
+    const currentQuizType = session.quiz_type || 'TYPE_A';
+    const totalReward = currentQuizType === 'TYPE_A' ? 100 : 50;
     const assignedAdmin = getNextAssignedAdmin();
-    // 5-minute ISO 8601 UTC string
-    const timerExpiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
+    const todayNepal = getNepalDateStr();
 
-    // ANTI-EXPLOIT CHECK: Block repeat submissions if already PENDING or APPROVED
+    // Block if already completed to prevent coin duping
     db.get('SELECT id, status FROM quiz_26_submissions WHERE session_id = ?', [sessionId], (subErr, existing) => {
-      if (existing) {
-        if (existing.status === 'APPROVED') {
-          return res.status(400).json({ success: false, error: 'This level is already approved!' });
-        }
-        if (existing.status === 'PENDING') {
-          return res.status(400).json({ 
-            success: false, 
-            error: 'Your answer is already submitted and under review. Please wait for the 5-minute timer!' 
-          });
-        }
+      if (existing && existing.status !== 'REJECTED') {
+        return res.status(400).json({ 
+          success: false, 
+          error: 'This round is already completed!' 
+        });
       }
 
       db.get('SELECT * FROM quiz_26_questions WHERE id = ?', [questionId], (qErr, q26) => {
@@ -513,75 +435,84 @@ router.post('/session/:sessionId/submit-task', authenticateToken, (req, res) => 
           [totalReward, totalReward, userId]
         );
 
-        // 2. Add single transaction record for Wallet Activity
+        // 2. Add transaction history
         db.run(
           `INSERT INTO transactions (user_id, type, amount, reference_id) VALUES (?, 'QUIZ_REWARD', ?, ?)`,
-          [userId, totalReward, `Quiz ${quizType === 'TYPE_A' ? 'Type A' : 'Type B'} Reward`]
+          [userId, totalReward, `Quiz ${currentQuizType === 'TYPE_A' ? 'Type A' : 'Type B'} Reward`]
         );
 
-        // 3. Update session status
-        db.run(`UPDATE quiz_sessions SET status = 'TASK_SUBMITTED' WHERE id = ?`, [sessionId]);
+        // 3. Complete session
+        db.run(`UPDATE quiz_sessions SET status = 'COMPLETED', completed_at = CURRENT_TIMESTAMP WHERE id = ?`, [sessionId]);
 
         // 4. Save/Update submission
         if (existing) {
-          // Re-apply after previous rejection
           db.run(
             `UPDATE quiz_26_submissions 
-             SET selected_option = ?, 
-                 status = 'PENDING', 
-                 rejection_reason = NULL, 
-                 reward_coins = ?, 
-                 is_reward_credited = 1, 
-                 timer_expires_at = ?, 
-                 assigned_admin = ?,
-                 created_at = CURRENT_TIMESTAMP 
+             SET selected_option = ?, status = 'PENDING', rejection_reason = NULL, reward_coins = ?, is_reward_credited = 1, assigned_admin = ?, created_at = CURRENT_TIMESTAMP 
              WHERE id = ?`,
-            [selectedOption, totalReward, timerExpiresAt, assignedAdmin, existing.id],
-            (uErr) => {
-              if (uErr) {
-                return res.status(500).json({ success: false, error: 'Failed to update answer: ' + uErr.message });
-              }
-
-              console.log(`🎉 [QUIZ RESUBMITTED] User ${userId} received +${totalReward} coins.`);
-              return res.json({
-                success: true,
-                status: 'PENDING',
-                rewardCoins: totalReward,
-                remainingSeconds: 300,
-                message: `+${totalReward} Coins added to your wallet! 5-minute review started.`,
-              });
-            }
+            [selectedOption, totalReward, assignedAdmin, existing.id]
           );
         } else {
-          // First submission
           db.run(
             `INSERT INTO quiz_26_submissions 
-             (session_id, user_id, quiz_type, question_id, question_text, selected_option, assigned_admin, status, reward_coins, is_reward_credited, timer_expires_at) 
-             VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, 1, ?)`,
-            [sessionId, userId, quizType, qId, qText, selectedOption, assignedAdmin, totalReward, timerExpiresAt],
-            function (iErr) {
-              if (iErr) {
-                return res.status(500).json({ success: false, error: 'Failed to record answer: ' + iErr.message });
-              }
-
-              console.log(`🎉 [QUIZ SUBMITTED] User ${userId} received +${totalReward} coins.`);
-              return res.json({
-                success: true,
-                status: 'PENDING',
-                rewardCoins: totalReward,
-                remainingSeconds: 300,
-                message: `+${totalReward} Coins added to your wallet! 5-minute review started.`,
-              });
-            }
+             (session_id, user_id, quiz_type, question_id, question_text, selected_option, assigned_admin, status, reward_coins, is_reward_credited) 
+             VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, 1)`,
+            [sessionId, userId, currentQuizType, qId, qText, selectedOption, assignedAdmin, totalReward]
           );
         }
+
+        // 5. Determine next quiz in alternating sequence
+        db.all(
+          `SELECT quiz_type, COUNT(*) as count 
+           FROM quiz_sessions 
+           WHERE user_id = ? AND session_date = ? AND status = 'COMPLETED' 
+           GROUP BY quiz_type`,
+          [userId, todayNepal],
+          (cErr, counts) => {
+            let typeAUsed = 0;
+            let typeBUsed = 0;
+            (counts || []).forEach((c) => {
+              if (c.quiz_type === 'TYPE_A') typeAUsed = c.count;
+              if (c.quiz_type === 'TYPE_B') typeBUsed = c.count;
+            });
+
+            // Alternate: If finished Type A -> next is Type B; If finished Type B -> next is Type A
+            let nextQuizType = null;
+            if (currentQuizType === 'TYPE_A') {
+              if (typeBUsed < 20) {
+                nextQuizType = 'TYPE_B';
+              } else if (typeAUsed < 20) {
+                nextQuizType = 'TYPE_A';
+              }
+            } else {
+              if (typeAUsed < 20) {
+                nextQuizType = 'TYPE_A';
+              } else if (typeBUsed < 20) {
+                nextQuizType = 'TYPE_B';
+              }
+            }
+
+            const allFinished = typeAUsed >= 20 && typeBUsed >= 20;
+
+            res.json({
+              success: true,
+              rewardCoins: totalReward,
+              currentQuizType,
+              nextQuizType,
+              allFinished,
+              typeAUsed,
+              typeBUsed,
+              message: `+${totalReward} Coins added to your wallet!`,
+            });
+          }
+        );
       });
     });
   });
 });
 
 // ---------------------------------------------------------------------------
-// 7. Check Timer / Status (Hides admin names)
+// 7. Check Status
 // ---------------------------------------------------------------------------
 router.get('/session/:sessionId/check-timer', authenticateToken, (req, res) => {
   const userId = req.user.id;
@@ -593,19 +524,12 @@ router.get('/session/:sessionId/check-timer', authenticateToken, (req, res) => {
     (err, sub) => {
       if (err || !sub) return res.status(404).json({ success: false, error: 'Submission not found.' });
 
-      let remainingSeconds = 0;
-      if (sub.status === 'PENDING' && sub.timer_expires_at) {
-        const exp = parseUtcTime(sub.timer_expires_at);
-        remainingSeconds = Math.max(0, Math.floor((exp - Date.now()) / 1000));
-      }
-
       res.json({
         success: true,
         submissionId: sub.id,
         quizType: sub.quiz_type,
         status: sub.status,
         rewardCoins: sub.reward_coins,
-        remainingSeconds,
         rejectionReason: sub.rejection_reason,
       });
     }
