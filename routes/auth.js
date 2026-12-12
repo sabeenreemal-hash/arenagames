@@ -1,6 +1,19 @@
-const crypto = require('crypto');
+// backend/routes/auth.js
 
-// Promisified SQLite helpers
+const express = require('express');
+const router = express.Router();
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
+const db = require('../database');
+const authenticateToken = require('../middleware/auth');
+
+const JWT_SECRET = 'ARENA_GAMES_SUPER_SECRET_KEY';
+
+// Configurable reward amounts
+const SIGNUP_BONUS_COINS = 100;    // New user welcome bonus
+const REFERRER_BONUS_COINS = 200;  // Reward for the user who invited them
+
 function dbGet(sql, params = []) {
   return new Promise((resolve, reject) => {
     db.get(sql, params, (err, row) => {
@@ -78,7 +91,6 @@ router.post('/register', async (req, res) => {
       cleanRef = '';
     }
 
-    // Case-insensitive duplicate check
     const existing = await dbGet(
       'SELECT id FROM users WHERE LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?)',
       [cleanUser, cleanEmail]
@@ -87,7 +99,6 @@ router.post('/register', async (req, res) => {
       return res.status(400).json({ error: 'Username or Email is already registered' });
     }
 
-    // Validate referral code before hashing/inserting
     let referrer = null;
     if (cleanRef !== '') {
       referrer = await dbGet(
@@ -102,7 +113,6 @@ router.post('/register', async (req, res) => {
     const passwordHash = await bcrypt.hash(password, 10);
 
     const newUserId = await runInTransaction(async () => {
-      // Re-check inside transaction to prevent double-tap race conditions
       const dupCheck = await dbGet(
         'SELECT id FROM users WHERE LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?)',
         [cleanUser, cleanEmail]
@@ -113,7 +123,6 @@ router.post('/register', async (req, res) => {
         throw dupErr;
       }
 
-      // Insert user, retrying if generated referral_code collides
       let insertedUserId = null;
       for (let attempt = 0; attempt < 5; attempt++) {
         const generatedCode = generateReferralCode();
@@ -140,14 +149,12 @@ router.post('/register', async (req, res) => {
         throw new Error('Could not generate a unique referral code');
       }
 
-      // 2. Audit Trail for New User's 100 Coin Signup Bonus
       await dbRun(
         `INSERT INTO transactions (user_id, type, amount, reference_id, created_at)
          VALUES (?, 'SIGNUP_BONUS', ?, 'SYSTEM_WELCOME', CURRENT_TIMESTAMP)`,
         [insertedUserId, SIGNUP_BONUS_COINS]
       );
 
-      // 3. Credit the referrer sequentially inside the same transaction
       if (referrer) {
         await dbRun(
           `UPDATE users
@@ -170,7 +177,7 @@ router.post('/register', async (req, res) => {
     return res.status(201).json({
       success: true,
       message: 'Account registered successfully! 100 bonus coins added.',
-      userId: newUserId,
+      userId: newUserId
     });
   } catch (error) {
     console.error('[Register Error]:', error);
@@ -183,3 +190,141 @@ router.post('/register', async (req, res) => {
     return res.status(500).json({ error: 'An unexpected error occurred during registration' });
   }
 });
+
+// User Login
+router.post('/login', (req, res) => {
+  const { usernameOrEmail, password } = req.body || {};
+
+  if (!usernameOrEmail || !password) {
+    return res.status(400).json({ error: 'Username/email and password are required' });
+  }
+
+  const query = `
+    SELECT 
+      u.*,
+      b.icon_url AS creator_badge_icon
+    FROM users u
+    LEFT JOIN badges b ON u.creator_badge_id = b.id
+    WHERE u.username = ? OR LOWER(u.email) = LOWER(?)
+  `;
+
+  const input = String(usernameOrEmail).trim();
+
+  db.get(query, [input, input], async (err, user) => {
+    try {
+      if (err || !user) return res.status(401).json({ error: 'Invalid account credentials' });
+      if (user.is_banned === 1) return res.status(403).json({ error: 'Your account is banned' });
+
+      const isValid = await bcrypt.compare(String(password), user.password_hash || '');
+      if (!isValid) return res.status(401).json({ error: 'Invalid account credentials' });
+
+      if (typeof authenticateToken.touchUserActivity === 'function') {
+        authenticateToken.touchUserActivity(user.id, true);
+      }
+
+      const isCreatorActive = user.creator_badge_enabled == 1 || user.creator_badge_enabled === true;
+      const badgeIcon = isCreatorActive
+        ? (user.creator_badge_icon || 'https://cdn-icons-png.flaticon.com/512/7653/7653930.png')
+        : null;
+
+      const token = jwt.sign({ id: user.id, username: user.username }, JWT_SECRET, { expiresIn: '30d' });
+
+      res.json({
+        token,
+        user: {
+          id: user.id,
+          fullName: user.full_name,
+          username: user.username,
+          email: user.email,
+          referralCode: user.referral_code,
+          referred_by_id: user.referred_by_id,
+          balance: user.balance,
+          currentStreak: user.current_streak || 0,
+          currentStone: user.current_stone || 'NONE',
+          creator_badge_enabled: isCreatorActive,
+          creator_badge_icon: badgeIcon,
+        },
+      });
+    } catch (loginErr) {
+      console.error('[Login Error]:', loginErr);
+      res.status(500).json({ error: 'An unexpected error occurred during login' });
+    }
+  });
+});
+
+// GET /api/auth/me - Profile
+router.get('/me', authenticateToken, (req, res) => {
+  const query = `
+    SELECT 
+      u.*,
+      b.icon_url AS creator_badge_icon
+    FROM users u
+    LEFT JOIN badges b ON u.creator_badge_id = b.id
+    WHERE u.id = ?
+  `;
+
+  db.get(query, [req.user.id], (err, user) => {
+    if (err || !user) return res.status(404).json({ error: 'User not found' });
+    if (user.is_banned === 1) return res.status(403).json({ error: 'Your account is banned' });
+
+    const isCreatorActive = user.creator_badge_enabled == 1 || user.creator_badge_enabled === true;
+    const badgeIcon = isCreatorActive
+      ? (user.creator_badge_icon || 'https://cdn-icons-png.flaticon.com/512/7653/7653930.png')
+      : null;
+
+    res.json({
+      user: {
+        id: user.id,
+        fullName: user.full_name,
+        username: user.username,
+        email: user.email,
+        referralCode: user.referral_code,
+        referred_by_id: user.referred_by_id,
+        balance: user.balance,
+        currentStreak: user.current_streak || 0,
+        currentStone: user.current_stone || 'NONE',
+        creator_badge_enabled: isCreatorActive,
+        creator_badge_icon: badgeIcon,
+      },
+    });
+  });
+});
+
+// POST /api/auth/fcm-token - Register device token
+router.post('/fcm-token', authenticateToken, (req, res) => {
+  const rawToken = req.body.fcmToken || req.body.fcm_token || '';
+  const fcmToken = String(rawToken).trim();
+
+  if (!fcmToken) {
+    return res.status(400).json({ error: 'fcmToken is required' });
+  }
+
+  db.serialize(() => {
+    db.run(
+      'UPDATE users SET fcm_token = NULL WHERE fcm_token = ? AND id != ?',
+      [fcmToken, req.user.id],
+      () => {}
+    );
+
+    db.run(
+      'UPDATE users SET fcm_token = ?, fcm_updated_at = CURRENT_TIMESTAMP, last_active_at = CURRENT_TIMESTAMP WHERE id = ?',
+      [fcmToken, req.user.id],
+      (err) => {
+        if (err) {
+          return res.status(500).json({ error: 'Failed to save FCM token' });
+        }
+        res.json({ success: true });
+      }
+    );
+  });
+});
+
+// POST /api/auth/ping
+router.post('/ping', authenticateToken, (req, res) => {
+  if (typeof authenticateToken.touchUserActivity === 'function') {
+    authenticateToken.touchUserActivity(req.user.id, true);
+  }
+  res.json({ success: true });
+});
+
+module.exports = router;
